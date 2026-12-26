@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace MajdataCore
@@ -34,6 +35,7 @@ namespace MajdataCore
 #if UNITY_EDITOR
                 return Directory.GetCurrentDirectory();
 #else
+                if (MacSystem.IsMac) return MacSystem.DataRoot;
 #if UNITY_5_3_OR_NEWER
                 var directory = new DirectoryInfo(Path.GetDirectoryName(UnityEngine.Application.dataPath));
 #else
@@ -48,6 +50,10 @@ namespace MajdataCore
             }
         }
         public static string EditorDataRoot { get { return Path.Combine(InstallRoot, "App", "MajdataEdit"); } }
+        // Writable counterpart of a program folder. A signed macOS bundle must stay unmodified.
+        public static string DataFolder(string programFolder) => MacSystem.IsMac ? EditorDataRoot : programFolder;
+        public static long StartTicks(Process process) =>
+            MacSystem.IsMac ? MacSystem.StartTicks(process.Id) : process.StartTime.ToUniversalTime().Ticks;
         public static string Root
         {
             get
@@ -220,7 +226,7 @@ namespace MajdataCore
                 var path = Path.Combine(DirectoryPath, "view-state.txt");
                 var temporary = path + ".tmp";
                 var values = new List<string> {
-                    process.Id.ToString(), process.StartTime.ToUniversalTime().Ticks.ToString(),
+                    process.Id.ToString(), StartTicks(process).ToString(),
                     DateTime.UtcNow.Ticks.ToString(), recording ? "1" : "0", generation.ToString(), dynamicMuri.ToString() };
                 if (details != null) values.AddRange(details);
                 File.WriteAllLines(temporary, values);
@@ -271,6 +277,7 @@ namespace MajdataCore
         public static bool IsProcess(int pid, long start)
         {
             if (pid <= 0 || start <= 0) return false;
+            if (MacSystem.IsMac) return MacSystem.StartTicks(pid) == start;
             try { using (var p = Process.GetProcessById(pid)) return !p.HasExited && p.StartTime.ToUniversalTime().Ticks == start; }
             catch { return false; }
         }
@@ -290,8 +297,8 @@ namespace MajdataCore
                 long oldStart = view ? latest.ViewStart : latest.EditStart;
                 if (IsProcess(oldPid, oldStart) && oldPid != process.Id)
                     throw new InvalidOperationException("This group already has a " + (view ? "View" : "Edit") + " process.");
-                if (view) { latest.ViewPid = process.Id; latest.ViewStart = process.StartTime.ToUniversalTime().Ticks; }
-                else { latest.EditPid = process.Id; latest.EditStart = process.StartTime.ToUniversalTime().Ticks; }
+                if (view) { latest.ViewPid = process.Id; latest.ViewStart = StartTicks(process); }
+                else { latest.EditPid = process.Id; latest.EditStart = StartTicks(process); }
                 latest.Write();
                 return true;
             });
@@ -354,6 +361,7 @@ namespace MajdataCore
         }
         private static T WithRegistryLock<T>(Func<T> action)
         {
+            if (MacSystem.IsMac) return MacSystem.WithFileLock(Path.Combine(Root, "..", "registry.lock"), action);
             using (var mutex = new Mutex(false, "Local\\MajdataAlpha.SessionRegistry"))
             {
                 bool acquired;
@@ -363,5 +371,63 @@ namespace MajdataCore
                 try { return action(); } finally { mutex.ReleaseMutex(); }
             }
         }
+    }
+
+    // Edit runs on .NET and View on Mono. Both runtimes must agree on process identity and
+    // locking, so these go straight to the kernel instead of through each runtime's own version.
+    internal static class MacSystem
+    {
+        internal static readonly bool IsMac = RuntimeInformation.IsOSPlatform(OSPlatform.OSX);
+        internal static string DataRoot => Path.Combine(
+            Environment.GetEnvironmentVariable("HOME"), "Library", "Application Support", "MajdataAlpha");
+
+        private static readonly object gate = new object();
+        private static int depth;
+        private static int lockFile;
+
+        internal static long StartTicks(int pid)
+        {
+            // struct proc_bsdinfo: pbi_status at 4, pbi_start_tvsec at 120, pbi_start_tvusec at 128.
+            var info = new byte[136];
+            if (proc_pidinfo(pid, 3, 0, info, info.Length) != info.Length) return 0;
+            const uint zombie = 5;
+            if (BitConverter.ToUInt32(info, 4) == zombie) return 0;
+            return 621355968000000000L + BitConverter.ToInt64(info, 120) * TimeSpan.TicksPerSecond +
+                BitConverter.ToInt64(info, 128) * 10;
+        }
+
+        internal static T WithFileLock<T>(string path, Func<T> action)
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            if (!Monitor.TryEnter(gate, TimeSpan.FromSeconds(10))) throw new TimeoutException("The instance registry is busy.");
+            try
+            {
+                if (depth == 0) lockFile = Acquire(Path.GetFullPath(path), deadline);
+                depth++;
+                try { return action(); }
+                finally { if (--depth == 0) close(lockFile); }
+            }
+            finally { Monitor.Exit(gate); }
+        }
+
+        private static int Acquire(string path, DateTime deadline)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            if (!File.Exists(path)) new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite).Dispose();
+            const int readWriteCloseOnExec = 0x1000002, exclusiveNonBlocking = 6;
+            var file = open(path, readWriteCloseOnExec);
+            if (file < 0) throw new IOException("Unable to open " + path);
+            while (flock(file, exclusiveNonBlocking) != 0)
+            {
+                if (DateTime.UtcNow > deadline) { close(file); throw new TimeoutException("The instance registry is busy."); }
+                Thread.Sleep(5);
+            }
+            return file;
+        }
+
+        [DllImport("/usr/lib/libSystem.dylib")] private static extern int proc_pidinfo(int pid, int flavor, ulong arg, byte[] buffer, int size);
+        [DllImport("/usr/lib/libSystem.dylib")] private static extern int open([MarshalAs(UnmanagedType.LPStr)] string path, int flags);
+        [DllImport("/usr/lib/libSystem.dylib")] private static extern int flock(int file, int operation);
+        [DllImport("/usr/lib/libSystem.dylib")] private static extern int close(int file);
     }
 }

@@ -18,6 +18,7 @@ namespace MajdataCore
 
         public static string DirectoryForApplication(string applicationDirectory)
         {
+            if (MacSystem.IsMac) return Path.Combine(AlphaSession.EditorDataRoot, "Fonts");
             var directory = new DirectoryInfo(applicationDirectory);
             if (directory.Parent?.Name.Equals("App", StringComparison.OrdinalIgnoreCase) == true)
                 directory = new DirectoryInfo(Path.Combine(directory.Parent.FullName, "MajdataEdit"));

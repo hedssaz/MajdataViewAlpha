@@ -968,7 +968,7 @@ public class MediaTimelineController : MonoBehaviour
         try
         {
             var fullPath = Path.GetFullPath(Path.Combine(
-                rootPath, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+                rootPath, relativePath.Replace('\\', '/').Replace('/', Path.DirectorySeparatorChar)));
             var rootWithSeparator = rootPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) +
                                     Path.DirectorySeparatorChar;
             return fullPath.StartsWith(rootWithSeparator, StringComparison.OrdinalIgnoreCase)

@@ -462,7 +462,7 @@ public partial class DisplayTimelineController : MonoBehaviour
         if (subtitleFont == null)
         {
             ownedSubtitleFont = Font.CreateDynamicFontFromOSFont(
-                new[] { "Microsoft YaHei", "Microsoft JhengHei", "Arial" }, 32);
+                new[] { "Microsoft YaHei", "Microsoft JhengHei", "PingFang SC", "Arial" }, 32);
             subtitleFont = ownedSubtitleFont;
         }
         subtitleStyle = new GUIStyle
@@ -489,17 +489,17 @@ public partial class DisplayTimelineController : MonoBehaviour
         var font = requested switch
         {
             "CascadiaMono" => CreateSubtitleSystemFont(
-                "Cascadia Mono", "JetBrains Mono", "Cascadia Code", "Consolas"),
-            "CascadiaCode" => CreateSubtitleSystemFont("Cascadia Code", "Consolas"),
+                "Cascadia Mono", "JetBrains Mono", "Cascadia Code", "Consolas", "Menlo"),
+            "CascadiaCode" => CreateSubtitleSystemFont("Cascadia Code", "Consolas", "Monaco"),
             "MicrosoftYaHei" => CreateSubtitleSystemFont(
-                "Microsoft YaHei UI", "Microsoft YaHei"),
+                "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC"),
             "NotoSansSC" => Resources.Load<Font>("Fonts/NotoSansSC-VF"),
-            "SimSun" => CreateSubtitleSystemFont("NSimSun", "SimSun"),
+            "SimSun" => CreateSubtitleSystemFont("NSimSun", "SimSun", "Songti SC"),
             "DengXian" => CreateSubtitleSystemFont(
-                "DengXian", "Microsoft YaHei UI"),
-            "NotoSerifSC" => CreateSubtitleSystemFont("Noto Serif SC", "SimSun"),
+                "DengXian", "Microsoft YaHei UI", "Heiti SC"),
+            "NotoSerifSC" => CreateSubtitleSystemFont("Noto Serif SC", "SimSun", "Songti SC"),
             "GlobalMonospace" => CreateSubtitleSystemFont(
-                "Global Monospace", "Consolas"),
+                "Global Monospace", "Consolas", "Courier New"),
             "Aileron" => Resources.Load<Font>("Fonts/Aileron-Regular"),
             "Allerta" => Resources.Load<Font>("Fonts/Allerta-Regular"),
             _ => null

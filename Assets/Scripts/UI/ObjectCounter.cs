@@ -416,14 +416,14 @@ public class ObjectCounter : MonoBehaviour
 
         var font = preset switch
         {
-            1 => CreateSystemFont(new[] { "Cascadia Mono", "JetBrains Mono", "Cascadia Code", "Consolas" }),
-            2 => CreateSystemFont(new[] { "Cascadia Code", "Consolas" }),
-            3 => CreateSystemFont(new[] { "Microsoft YaHei UI", "Microsoft YaHei" }),
+            1 => CreateSystemFont(new[] { "Cascadia Mono", "JetBrains Mono", "Cascadia Code", "Consolas", "Menlo" }),
+            2 => CreateSystemFont(new[] { "Cascadia Code", "Consolas", "Monaco" }),
+            3 => CreateSystemFont(new[] { "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC" }),
             4 => Resources.Load<Font>("Fonts/NotoSansSC-VF"),
-            5 => CreateSystemFont(new[] { "NSimSun", "SimSun" }),
-            6 => CreateSystemFont(new[] { "DengXian", "Microsoft YaHei UI" }),
-            7 => CreateSystemFont(new[] { "Noto Serif SC", "SimSun" }),
-            8 => CreateSystemFont(new[] { "Global Monospace", "Consolas" }),
+            5 => CreateSystemFont(new[] { "NSimSun", "SimSun", "Songti SC" }),
+            6 => CreateSystemFont(new[] { "DengXian", "Microsoft YaHei UI", "Heiti SC" }),
+            7 => CreateSystemFont(new[] { "Noto Serif SC", "SimSun", "Songti SC" }),
+            8 => CreateSystemFont(new[] { "Global Monospace", "Consolas", "Courier New" }),
             9 => Resources.Load<Font>("Fonts/Aileron-Regular"),
             10 => Resources.Load<Font>("Fonts/Allerta-Regular"),
             _ => defaultDisplayFont

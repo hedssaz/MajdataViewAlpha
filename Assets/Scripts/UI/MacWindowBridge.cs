@@ -1,0 +1,181 @@
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Runtime.InteropServices;
+using MajdataCore;
+using UnityEngine;
+
+// macOS does not let Edit move or raise another process's window. Edit drops requests into the
+// session folder and View applies them to its own window. Frames are "x y width height" in
+// points, measured from the top left corner of the primary display.
+public sealed class MacWindowBridge : MonoBehaviour
+{
+    private const float PollInterval = 0.05f;
+    private string folder;
+    private string publishedFrame;
+    private float nextPoll;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Initialize()
+    {
+        PreventAppNap();
+        if (AlphaSession.Current == null) return;
+        var bridge = new GameObject("macOS window bridge");
+        DontDestroyOnLoad(bridge);
+        bridge.AddComponent<MacWindowBridge>();
+    }
+
+    private void Awake()
+    {
+        folder = AlphaSession.Current.DirectoryPath;
+        if (!AlphaSession.Current.IsBackgroundWorker) return;
+        // Batch workers render normally but stay out of the Dock and off the screen.
+        const long accessory = 1;
+        SendLong(Application(), Selector("setActivationPolicy:"), accessory);
+        var window = Window();
+        if (window != IntPtr.Zero) SendDouble(window, Selector("setAlphaValue:"), 0d);
+    }
+
+    private IEnumerator Start()
+    {
+        while (Camera.main == null || GameObject.Find("Background") == null ||
+               FindAnyObjectByType<HttpHandler>()?.ReadyForEditor != true) yield return null;
+        PublishFrame();
+        using var process = Process.GetCurrentProcess();
+        File.WriteAllText(Path.Combine(folder, "view-ready"), process.Id.ToString(CultureInfo.InvariantCulture));
+    }
+
+    private void Update()
+    {
+        if (Time.unscaledTime < nextPoll) return;
+        nextPoll = Time.unscaledTime + PollInterval;
+        foreach (var request in new[] { "view-frame", "view-content", "view-title", "view-activate", "view-close" })
+        {
+            var path = Path.Combine(folder, request);
+            if (!File.Exists(path)) continue;
+            string value;
+            try { value = File.ReadAllText(path); File.Delete(path); }
+            catch (IOException) { continue; }
+            Apply(request, value);
+        }
+        PublishFrame();
+    }
+
+    private static void Apply(string request, string value)
+    {
+        var window = Window();
+        if (request == "view-close") { UnityEngine.Application.Quit(); return; }
+        if (window == IntPtr.Zero) return;
+        if (request == "view-title")
+            SendObject(window, Selector("setTitle:"), Text(value));
+        else if (request == "view-activate")
+        {
+            SendBool(Application(), Selector("activateIgnoringOtherApps:"), true);
+            SendObject(window, Selector("makeKeyAndOrderFront:"), IntPtr.Zero);
+        }
+        else if (!AlphaInstanceBadge.Recording && TryParse(value, out var frame))
+        {
+            frame.Y = PrimaryHeight() - frame.Y - frame.Height;
+            if (request == "view-content")
+            {
+                var top = frame.Y + frame.Height;
+                frame = SendRectForRect(window, Selector("frameRectForContentRect:"), frame);
+                frame.Y = top - frame.Height;
+            }
+            SetFrame(window, Selector("setFrame:display:"), frame, true);
+        }
+    }
+
+    private void PublishFrame()
+    {
+        var window = Window();
+        if (window == IntPtr.Zero) return;
+        var frame = SendRect(window, Selector("frame"));
+        var content = SendRectForRect(window, Selector("contentRectForFrameRect:"), frame);
+        var text = string.Format(CultureInfo.InvariantCulture, "{0} {1} {2} {3} {4} {5}",
+            frame.X, PrimaryHeight() - frame.Y - frame.Height, frame.Width, frame.Height, content.Width, content.Height);
+        if (text == publishedFrame) return;
+        try { File.WriteAllText(Path.Combine(folder, "view-window"), text); publishedFrame = text; }
+        catch (IOException) { }
+    }
+
+    private static bool TryParse(string value, out CocoaRect frame)
+    {
+        frame = default;
+        var parts = value.Split(' ');
+        return parts.Length == 4 && Number(parts[0], out frame.X) && Number(parts[1], out frame.Y) &&
+               Number(parts[2], out frame.Width) && Number(parts[3], out frame.Height) &&
+               frame.Width >= 100 && frame.Height >= 100;
+    }
+
+    private static bool Number(string text, out double number) =>
+        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out number);
+
+    // Unity throttles with the app when View sits behind Edit, which stalls preview replies.
+    private static void PreventAppNap()
+    {
+        const ulong userInitiatedAllowingIdleSleep = 0x00EFFFFF, latencyCritical = 0xFF00000000;
+        var info = Send(objc_getClass("NSProcessInfo"), Selector("processInfo"));
+        var activity = BeginActivity(info, Selector("beginActivityWithOptions:reason:"),
+            userInitiatedAllowingIdleSleep | latencyCritical, Text("Chart preview"));
+        Send(activity, Selector("retain"));
+    }
+
+    private static IntPtr Window()
+    {
+        var windows = Send(Application(), Selector("windows"));
+        var count = SendCount(windows, Selector("count"));
+        var best = IntPtr.Zero;
+        var area = 0d;
+        for (ulong index = 0; index < count; index++)
+        {
+            var window = SendIndex(windows, Selector("objectAtIndex:"), index);
+            if (!SendIsTrue(window, Selector("isVisible"))) continue;
+            var frame = SendRect(window, Selector("frame"));
+            if (frame.Width * frame.Height <= area) continue;
+            area = frame.Width * frame.Height;
+            best = window;
+        }
+        return best;
+    }
+
+    private static double PrimaryHeight()
+    {
+        var screens = Send(objc_getClass("NSScreen"), Selector("screens"));
+        return SendRect(SendIndex(screens, Selector("objectAtIndex:"), 0), Selector("frame")).Height;
+    }
+
+    private static IntPtr Application() => Send(objc_getClass("NSApplication"), Selector("sharedApplication"));
+    private static IntPtr Selector(string name) => sel_registerName(name);
+    private static IntPtr Text(string value) =>
+        SendText(objc_getClass("NSString"), Selector("stringWithUTF8String:"), System.Text.Encoding.UTF8.GetBytes(value + "\0"));
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CocoaRect { public double X, Y, Width, Height; }
+
+    private const string Runtime = "/usr/lib/libobjc.dylib";
+    [DllImport(Runtime)] private static extern IntPtr objc_getClass(string name);
+    [DllImport(Runtime)] private static extern IntPtr sel_registerName(string name);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern IntPtr Send(IntPtr target, IntPtr selector);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern IntPtr SendText(IntPtr target, IntPtr selector, byte[] value);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern IntPtr SendIndex(IntPtr target, IntPtr selector, ulong index);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern ulong SendCount(IntPtr target, IntPtr selector);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")] [return: MarshalAs(UnmanagedType.I1)]
+    private static extern bool SendIsTrue(IntPtr target, IntPtr selector);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern void SendObject(IntPtr target, IntPtr selector, IntPtr value);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern void SendLong(IntPtr target, IntPtr selector, long value);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern void SendDouble(IntPtr target, IntPtr selector, double value);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")]
+    private static extern void SendBool(IntPtr target, IntPtr selector, [MarshalAs(UnmanagedType.I1)] bool value);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern CocoaRect SendRect(IntPtr target, IntPtr selector);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")]
+    private static extern CocoaRect SendRectForRect(IntPtr target, IntPtr selector, CocoaRect value);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")]
+    private static extern void SetFrame(IntPtr target, IntPtr selector, CocoaRect value, [MarshalAs(UnmanagedType.I1)] bool display);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")]
+    private static extern IntPtr BeginActivity(IntPtr target, IntPtr selector, ulong options, IntPtr reason);
+}
+#endif

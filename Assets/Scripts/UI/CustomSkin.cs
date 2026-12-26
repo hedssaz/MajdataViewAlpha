@@ -71,7 +71,11 @@ public class CustomSkin : MonoBehaviour
         string starSkinName = null, bool pinkStar = false, string slideSkinName = null)
     {
         var bundled = Path.Combine(Application.streamingAssetsPath, "Skin");
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+        var roots = SkinPaths.Roots(MajdataCore.AlphaSession.EditorDataRoot, bundled);
+#else
         var roots = SkinPaths.Roots(new DirectoryInfo(Application.dataPath).Parent.FullName, bundled, true);
+#endif
         var path = SkinPaths.Folder(roots, SanitizeSkinName(skinName), SkinPaths.Folder(roots, "dx", bundled));
         var tapPath = SkinPaths.Folder(roots, tapSkinName, path);
         var holdPath = SkinPaths.Folder(roots, holdSkinName, path);
