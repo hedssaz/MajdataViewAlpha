@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
-#if UNITY_6000_6_OR_NEWER
+#if UNITY_6000_5_OR_NEWER
 using UnityObjectId = UnityEngine.EntityId;
 #else
 using UnityObjectId = System.Int32;
@@ -81,7 +81,7 @@ public static class NoteSkinLibrary
             ? model.rect.width / model.pixelsPerUnit
             : 0f;
 
-#if UNITY_6000_6_OR_NEWER
+#if UNITY_6000_5_OR_NEWER
         var key = (safe, model == null ? default(UnityObjectId) : model.GetEntityId());
 #else
         var key = (safe, model == null ? 0 : model.GetInstanceID());

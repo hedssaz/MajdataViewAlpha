@@ -556,7 +556,7 @@ public partial class DisplayTimelineController : MonoBehaviour
             if (font == null)
                 continue;
             var characters = string.Concat(group.Select(item => item.text));
-#if UNITY_6000_6_OR_NEWER
+#if UNITY_6000_5_OR_NEWER
             var key = font.GetEntityId().ToString() + ":" + group.Key.Size + ":" + characters;
 #else
             var key = font.GetInstanceID() + ":" + group.Key.Size + ":" + characters;
