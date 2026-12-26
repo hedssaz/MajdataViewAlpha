@@ -9,8 +9,15 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Bitmap = System.Drawing.Bitmap;
 using Brush = System.Drawing.Brush;
 using Color = System.Drawing.Color;
+using Pen = System.Drawing.Pen;
+#if MACOS
+using MediaColor = Avalonia.Media.Color;
+#else
+using MediaColor = System.Windows.Media.Color;
+#endif
 
 namespace MajdataEdit;
 
@@ -186,9 +193,18 @@ public partial class NoteDensityWindow : Window
 
     private BitmapSource RenderBitmap(int width, int height)
     {
-        using var bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb);
+#if MACOS
+        // Retina screens have two pixels per unit; a long zoomed-in song stays within the size of a texture.
+        var scale = (float)Math.Min(System.Windows.Media.VisualTreeHelper.GetDpi(DensityImage).DpiScaleX, Math.Max(1d, 16000d / width));
+        var (pixelWidth, pixelHeight) = ((int)(width * scale), (int)(height * scale));
+#else
+        const float scale = 1f;
+        var (pixelWidth, pixelHeight) = (width, height);
+#endif
+        using var bitmap = new Bitmap(pixelWidth, pixelHeight, PixelFormat.Format32bppArgb);
         using (var graphics = Graphics.FromImage(bitmap))
         {
+            graphics.ScaleTransform(scale, scale);
             graphics.SmoothingMode = SmoothingMode.None;
             graphics.Clear(ThemeColor(ThemeManager.CurrentTheme.waveBackground, Color.FromArgb(26, 27, 32)));
 
@@ -209,13 +225,13 @@ public partial class NoteDensityWindow : Window
             }
         }
 
-        var rect = new Rectangle(0, 0, width, height);
+        var rect = new Rectangle(0, 0, pixelWidth, pixelHeight);
         var data = bitmap.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
         try
         {
-            var bytes = new byte[data.Stride * height];
+            var bytes = new byte[data.Stride * pixelHeight];
             Marshal.Copy(data.Scan0, bytes, 0, bytes.Length);
-            var source = BitmapSource.Create(width, height, 96, 96,
+            var source = BitmapSource.Create(pixelWidth, pixelHeight, 96, 96,
                 System.Windows.Media.PixelFormats.Bgra32, null, bytes, data.Stride);
             source.Freeze();
             return source;
@@ -337,7 +353,7 @@ public partial class NoteDensityWindow : Window
     {
         try
         {
-            var parsed = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(value);
+            var parsed = (MediaColor)System.Windows.Media.ColorConverter.ConvertFromString(value);
             return Color.FromArgb(parsed.A, parsed.R, parsed.G, parsed.B);
         }
         catch

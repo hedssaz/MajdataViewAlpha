@@ -7,6 +7,10 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using MajdataCore;
+#if MACOS
+using Canvas = MajdataEdit.DecorationScene;
+using GradientStopCollection = Avalonia.Media.GradientStops;
+#endif
 
 namespace MajdataEdit;
 
@@ -14,12 +18,14 @@ namespace MajdataEdit;
 // radial-gradient base, slowly rotating pattern, three rings, rising fading stars, orbiting/spinning objects, and corner frames.
 // RenderTransform and Opacity animations run on WPF's composition thread with GPU compositing and low overhead.
 // No GIF is needed. Assets live under Themes/{circleplus|circle}/, and elements with missing images are skipped.
-internal static class EditorDecorationBg
+internal static partial class EditorDecorationBg
 {
     private const double W = 1920;
     private const double H = 1080;
+#if !MACOS
     private static readonly ConcurrentDictionary<string, BitmapSource> ImageCache =
         new(StringComparer.OrdinalIgnoreCase);
+#endif
 
     public static void Apply(Border host, string? style)
     {
@@ -70,15 +76,7 @@ internal static class EditorDecorationBg
             stops.Add(new GradientStop(FromHex("#BF9CFF"), 0.77));
             stops.Add(new GradientStop(FromHex("#55E5FD"), 0.98));
         }
-        var gradient = new RadialGradientBrush(stops)
-        {
-            Center = new Point(0.5, 0.5),
-            GradientOrigin = new Point(0.5, 0.5),
-            RadiusX = 1101.0 / W,
-            RadiusY = 1101.0 / H
-        };
-        gradient.Freeze();
-        canvas.Children.Add(new Rectangle { Width = W, Height = H, Fill = gradient });
+        AddGradient(canvas, stops, 1101);
 
         // Slowly rotating white pattern approximating the site's low-opacity overlay blend.
         AddImage(canvas, style, "bg_pattern", W / 2 - 960, H / 2 - 960, 1920, opacity: 0.45,
@@ -132,15 +130,30 @@ internal static class EditorDecorationBg
             AddImageBottom(canvas, style, "corner_bottom_right", W - 683, 683);
         }
 
-        return new Viewbox
-        {
-            Child = canvas,
-            Stretch = Stretch.UniformToFill,
-            Tag = style
-        };
+        return FillHost(canvas, style);
     }
 
+    private static Color FromHex(string hex) =>
+        (Color)ColorConverter.ConvertFromString(hex);
+
+#if !MACOS
+    private static Viewbox FillHost(Canvas canvas, string style) =>
+        new() { Child = canvas, Stretch = Stretch.UniformToFill, Tag = style };
+
     // ---------- Element construction ----------
+
+    private static void AddGradient(Canvas canvas, GradientStopCollection stops, double radius)
+    {
+        var gradient = new RadialGradientBrush(stops)
+        {
+            Center = new Point(0.5, 0.5),
+            GradientOrigin = new Point(0.5, 0.5),
+            RadiusX = radius / W,
+            RadiusY = radius / H
+        };
+        gradient.Freeze();
+        canvas.Children.Add(new Rectangle { Width = W, Height = H, Fill = gradient });
+    }
 
     private static FrameworkElement BuildChunithm(string style)
     {
@@ -219,7 +232,7 @@ internal static class EditorDecorationBg
             }
             canvas.Children.Add(element);
         }
-        return new Viewbox { Child = canvas, Stretch = Stretch.UniformToFill, Tag = style };
+        return FillHost(canvas, style);
     }
 
     private static Image? AddImage(Canvas canvas, string style, string name,
@@ -427,7 +440,5 @@ internal static class EditorDecorationBg
         };
         rotate.BeginAnimation(RotateTransform.AngleProperty, animation);
     }
-
-    private static Color FromHex(string hex) =>
-        (Color)ColorConverter.ConvertFromString(hex);
+#endif
 }

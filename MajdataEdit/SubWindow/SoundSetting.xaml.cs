@@ -47,7 +47,7 @@ public partial class SoundSetting : Window
                 child.Margin = new Thickness(0);
                 if (child is Label label)
                 {
-                    Grid.SetRow(child, label.Name.EndsWith("_Value", StringComparison.Ordinal) ? 2 : 0);
+                    Grid.SetRow(child, label.Name?.EndsWith("_Value", StringComparison.Ordinal) == true ? 2 : 0);
                     label.Width = double.NaN; label.VerticalAlignment = VerticalAlignment.Center;
                     label.HorizontalAlignment = HorizontalAlignment.Stretch;
                     label.HorizontalContentAlignment = HorizontalAlignment.Center;
@@ -74,7 +74,7 @@ public partial class SoundSetting : Window
         root.Children.Add(new ScrollViewer { Content = strip, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalAlignment = VerticalAlignment.Top });
         mixerContent = root;
-        root.IsVisibleChanged += (_, _) => UpdateLevelTimer.IsEnabled = root.IsVisible;
+        root.IsVisibleChanged += (_, e) => UpdateLevelTimer.IsEnabled = (bool)e.NewValue!;
         return root;
     }
 
@@ -149,7 +149,7 @@ public partial class SoundSetting : Window
         slider.Value = ampLevel;
         SliderValueBindingMap[slider].Content = slider.Value.ToString("P0");
 
-        void Slider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        void Slider_ValueChanged(object sender)
         {
             var sld = (Slider)sender;
             foreach (var channel in channels)
@@ -160,7 +160,7 @@ public partial class SoundSetting : Window
             SaveVolumeDefaults();
         }
 
-        slider.ValueChanged += Slider_ValueChanged;
+        slider.ValueChanged += (sender, _) => Slider_ValueChanged(sender!);
     }
 
     private void SetMineSlider()

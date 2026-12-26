@@ -830,7 +830,7 @@ Shake     <Shake*(True,强度,频率[,角度,过渡时间])> 画面抖动（Hz�
   <data name="InvalidMediaRange" xml:space="preserve"><value>请输入合法的开始秒和结束秒。</value></data>
   <data name="FfmpegFailed" xml:space="preserve"><value>ffmpeg 执行失败。</value></data>
   <data name="EmptyChart" xml:space="preserve"><value>当前谱面为空。</value></data>
-  <data name="ViewExecutableMissing" xml:space="preserve"><value>找不到 MajdataView.exe。请使用完整发布包（App\MajdataView 目录），或把 MajdataView.exe 放在 MajdataEdit.exe 同目录。</value></data>
+  <data name="ViewExecutableMissing" xml:space="preserve"><value>找不到 MajdataView。请使用完整发布包，或把 MajdataView 放在 MajdataEdit 同目录。</value></data>
   <data name="FoundSyntaxErrors" xml:space="preserve"><value>发现 {0} 个语法错误</value></data>
   <data name="SoftwareRenderMode" xml:space="preserve"><value>正在以软件渲染模式运行。</value></data>
   <data name="AudioDecodeFailed" xml:space="preserve"><value>MP3/OGG 解码失败。{0}</value></data>
@@ -866,7 +866,7 @@ Shake     <Shake*(True,强度,频率[,角度,过渡时间])> 画面抖动（Hz�
   <data name="SoundTouchTip" xml:space="preserve"><value>影响 Touch 的判定音效。</value></data>
   <data name="SoundHanabiTip" xml:space="preserve"><value>影响烟花音效与 Touch-Hold 按住音效。</value></data>
   <data name="SoundMineTip" xml:space="preserve"><value>Mine 打击音量倍率；最终音量为 Mine 音量乘原本音量。</value></data>
-  <data name="FfmpegNotFound" xml:space="preserve"><value>找不到 ffmpeg.exe。请将它放在程序目录或 PATH 中。</value></data>
+  <data name="FfmpegNotFound" xml:space="preserve"><value>找不到 ffmpeg。请使用完整发布包，或自行安装 ffmpeg（Windows 可放在程序目录或 PATH 中）。</value></data>
   <data name="MuriDxUnsupported" xml:space="preserve"><value>无理检测暂时不支持 DX 谱面。</value></data>
   <data name="MuriUnmeasuredSlide" xml:space="preserve"><value>[未测量] "{0}"({1}L,{2}C) 这种星星没有实测数据，本次撞尾检测跳过它。</value></data>
   <data name="UnhandledError" xml:space="preserve"><value>发生错误</value></data>

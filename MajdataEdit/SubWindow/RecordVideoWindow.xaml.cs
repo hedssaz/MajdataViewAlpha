@@ -1,6 +1,7 @@
 using System.IO;
 using System.Threading;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -39,7 +40,7 @@ public partial class RecordVideoWindow : Window
     private int previewRevision;
     private CancellationTokenSource? cancelSource;
     private readonly ChartListEntry[]? batchEntries;
-    private readonly System.Windows.Controls.ComboBox batchMode = new();
+    private readonly ComboBox batchMode = new();
     private readonly System.Windows.Threading.DispatcherTimer metadataSave = new() { Interval=TimeSpan.FromMilliseconds(600) };
     internal bool IsRecording => running;
     internal void FlushPendingInformation()
@@ -62,20 +63,20 @@ public partial class RecordVideoWindow : Window
             // GIF delays are in centiseconds; 60 fps produces 10 ms frames that
             // browsers stretch. Keep simulation at 60 fps and encode at 30 fps.
             FrameRateBox.Items.Clear();
-            FrameRateBox.Items.Add(new System.Windows.Controls.ComboBoxItem { Content = "30 fps" });
+            FrameRateBox.Items.Add(new ComboBoxItem { Content = "30 fps" });
             FrameRateBox.SelectedIndex = 0;
             var currentResolution = ResolutionBox.Items[0];
             var customResolution = ResolutionBox.Items[ResolutionBox.Items.Count - 1];
             ResolutionBox.Items.Clear();
             ResolutionBox.Items.Add(currentResolution);
             foreach (var size in new[] { 240, 320, 480, 512 })
-                ResolutionBox.Items.Add(new System.Windows.Controls.ComboBoxItem { Content = $"{size} × {size}" });
+                ResolutionBox.Items.Add(new ComboBoxItem { Content = $"{size} × {size}" });
             ResolutionBox.Items.Add(customResolution);
             ResolutionBox.SelectedIndex = 2;
         }
         if (batchEntries == null)
         {
-            var options = (System.Windows.Controls.StackPanel)SongDetailBox.Parent;
+            var options = (StackPanel)SongDetailBox.Parent;
             options.Children.Insert(0, rangeSelector);
             rangeSelector.PreviewRequested += async time =>
             {
@@ -99,11 +100,11 @@ public partial class RecordVideoWindow : Window
         {
             Title = "批量录制";
             RefreshPreviewButton.Visibility = Visibility.Collapsed;
-            var root = (System.Windows.Controls.Grid)Content;
-            root.Children.OfType<System.Windows.Controls.Border>().First(x => System.Windows.Controls.Grid.GetRow(x) == 1).Visibility = Visibility.Collapsed;
-            root.Children.OfType<System.Windows.Controls.Grid>().First(x => System.Windows.Controls.Grid.GetRow(x) == 0).Visibility = Visibility.Collapsed;
-            var footer = (System.Windows.Controls.StackPanel)StartButton.Parent;
-            footer.Orientation = System.Windows.Controls.Orientation.Vertical;
+            var root = (Grid)Content;
+            root.Children.OfType<Border>().First(x => Grid.GetRow(x) == 1).Visibility = Visibility.Collapsed;
+            root.Children.OfType<Grid>().First(x => Grid.GetRow(x) == 0).Visibility = Visibility.Collapsed;
+            var footer = (StackPanel)StartButton.Parent;
+            footer.Orientation = Orientation.Vertical;
             footer.HorizontalAlignment = HorizontalAlignment.Stretch;
             batchMode.ItemsSource = new[] { "排队导出 · 同时 1 首", "并行导出 · 同时 2 首", "并行导出 · 同时 3 首" };
             batchMode.SelectedIndex = 0; MajdataSessionUi.SessionTheme.Input(batchMode);
@@ -145,7 +146,7 @@ public partial class RecordVideoWindow : Window
     private string GetSelectedResolutionText() =>
         ResolutionBox.SelectedIndex == 0
             ? string.Empty
-            : (ResolutionBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content?.ToString() ?? string.Empty;
+            : (ResolutionBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? string.Empty;
 
     private static string L(string key, params object[] args)
     {
@@ -353,7 +354,11 @@ public partial class RecordVideoWindow : Window
                         : L("RecordTimeout", run.FileName);
                     return;
                 }
+#if MACOS
+                MajdataMac.Finder.Reveal(outputPath);
+#else
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer", "/select,\"" + outputPath + "\"") { UseShellExecute = false });
+#endif
             }
 
             StatusText.Text = L("RecordDone");

@@ -240,7 +240,7 @@ internal static class ChartAssetFiles
         var changed = false;
         foreach (var clip in clips)
         {
-            if (!Path.GetFullPath(Path.Combine(directory, clip.SourcePath)).Equals(source, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!Path.GetFullPath(Path.Combine(directory, clip.SourcePath.Replace('\\', '/'))).Equals(source, StringComparison.OrdinalIgnoreCase)) continue;
             clip.SourcePath = MediaTimelineProject.StoreSourcePath(directory, target);
             clip.Name = Path.GetFileName(target); changed = true;
         }
@@ -253,7 +253,7 @@ internal static class ChartAssetFiles
         {
             var trimmed = value.Trim().Trim('"');
             if (!Path.GetExtension(trimmed).Equals(Path.GetExtension(source), StringComparison.OrdinalIgnoreCase)) return value;
-            if (!Path.GetFullPath(Path.Combine(directory, trimmed.Replace('/', Path.DirectorySeparatorChar)))
+            if (!Path.GetFullPath(Path.Combine(directory, trimmed.Replace('\\', '/')))
                     .Equals(Path.GetFullPath(source), StringComparison.OrdinalIgnoreCase)) return value;
             return value.Replace(trimmed, Path.GetRelativePath(directory, target).Replace('\\', '/'));
         }

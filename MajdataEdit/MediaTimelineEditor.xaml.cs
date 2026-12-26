@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
@@ -19,16 +20,17 @@ public partial class MediaTimelineEditor : UserControl
     private void ToolbarButtonsScroll_ScrollChanged(object sender, ScrollChangedEventArgs e)
     {
         var available = ToolbarButtonsScroll.ScrollableWidth;
-        ToolbarScrollBar.Visibility = available > 1d ? Visibility.Visible : Visibility.Collapsed;
         ToolbarScrollBar.Minimum = 0d;
         ToolbarScrollBar.Maximum = available;
         ToolbarScrollBar.ViewportSize = ToolbarButtonsScroll.ViewportWidth;
         ToolbarScrollBar.SmallChange = 30d;
         ToolbarScrollBar.LargeChange = Math.Max(60d, ToolbarButtonsScroll.ViewportWidth * 0.7d);
         ToolbarScrollBar.Value = ToolbarButtonsScroll.HorizontalOffset;
+        // Last, because Avalonia's scroll bar shows itself again when its range changes.
+        ((UIElement)ToolbarScrollBar).Visibility = available > 1d ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void ToolbarScrollBar_Scroll(object sender, System.Windows.Controls.Primitives.ScrollEventArgs e) =>
+    private void ToolbarScrollBar_Scroll(object sender, ScrollEventArgs e) =>
         ToolbarButtonsScroll.ScrollToHorizontalOffset(e.NewValue);
 
     private enum ClipDragMode
@@ -553,7 +555,7 @@ public partial class MediaTimelineEditor : UserControl
         }
 
         var typicalMeasureSpacing = GetTypicalPixelSpacing(strongBeats);
-        var measureLabelStride = Math.Max(1, (int)Math.Ceiling(72d / Math.Max(1d, typicalMeasureSpacing)));
+        var measureLabelStride = Math.Max(1, (int)Math.Ceiling(96d / Math.Max(1d, typicalMeasureSpacing)));
         for (var index = 0; index < strongBeats.Count; index++)
         {
             var time = strongBeats[index];
@@ -719,7 +721,11 @@ public partial class MediaTimelineEditor : UserControl
             // reopening the timeline. Keep a faint edge so trim handles remain usable.
             var fadeInPart = Math.Min(.49d, clip.FadeIn / Math.Max(.05d, clip.Duration));
             var fadeOutPart = Math.Min(.49d, clip.FadeOut / Math.Max(.05d, clip.Duration));
+#if MACOS
+            var mask = new LinearGradientBrush { StartPoint = RelativePoint.TopLeft, EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative) };
+#else
             var mask = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
+#endif
             mask.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(clip.FadeIn > 0d ? 45 : 255), 255, 255, 255), 0));
             mask.GradientStops.Add(new GradientStop(Colors.White, fadeInPart));
             mask.GradientStops.Add(new GradientStop(Colors.White, 1d - fadeOutPart));
@@ -932,6 +938,8 @@ public partial class MediaTimelineEditor : UserControl
     private void TimelineCanvas_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
         SetPlayhead(e.GetPosition(TimelineCanvas).X / pixelsPerSecond, true);
+        // Avalonia captures the pressed clip, which that has just replaced; its menu opens on release.
+        Mouse.Capture(null);
     }
 
     private void TimelineCanvas_MouseMove(object sender, MouseEventArgs e)
@@ -1262,7 +1270,12 @@ public partial class MediaTimelineEditor : UserControl
 
     private void TimelineScroll_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        TimelineScroll.ScrollToHorizontalOffset(TimelineScroll.HorizontalOffset - e.Delta);
+        TimelineScroll.ScrollToHorizontalOffset(TimelineScroll.HorizontalOffset -
+#if MACOS
+            (e.PreciseDelta + e.DeltaX) / 120 * 50); // The distance Avalonia's own scrolling uses.
+#else
+            e.Delta);
+#endif
         e.Handled = true;
     }
 

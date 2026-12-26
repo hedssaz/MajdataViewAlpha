@@ -11,6 +11,9 @@ internal sealed class ShortcutSettingsPanel : Window
 {
     private static string DisplayGesture(string value)
     {
+#if MACOS
+        return MacShortcuts.Display(value);
+#else
         var parts = value.Split('+');
         for (var i = 0; i < parts.Length; i++)
         {
@@ -32,6 +35,7 @@ internal sealed class ShortcutSettingsPanel : Window
             };
         }
         return string.Join("+", parts);
+#endif
     }
 
     private static readonly (string Field, string Name)[] Shortcuts =
@@ -78,6 +82,10 @@ internal sealed class ShortcutSettingsPanel : Window
             var input = new TextBox { Text = DisplayGesture((string?)field.GetValue(main.editorSetting) ?? ""), IsReadOnly = true,
                 Cursor = Cursors.Hand, ToolTip = wheelShortcut ? "点击后按住修饰键并滚动滚轮；Esc 取消" : "点击后按下新快捷键；Esc 取消" };
             SessionTheme.Input(input);
+#if MACOS
+            // The editor's own fonts draw the modifier symbols far too small.
+            input.FontFamily = FontFamily.Default;
+#endif
             Grid.SetColumn(input, 1); row.Children.Add(input);
             inputs[fieldName] = input;
             input.GotKeyboardFocus += (_, _) =>
@@ -89,7 +97,7 @@ internal sealed class ShortcutSettingsPanel : Window
             input.LostKeyboardFocus += (_, _) =>
             {
                 input.Text = DisplayGesture((string?)field.GetValue(main.editorSetting) ?? "");
-                input.ClearValue(Control.BorderBrushProperty);
+                SessionTheme.BindBrush(input, Control.BorderBrushProperty, "MenuSeparator", "#525966");
                 input.ClearValue(Control.BorderThicknessProperty);
             };
             input.PreviewKeyDown += (_, args) =>
@@ -103,6 +111,10 @@ internal sealed class ShortcutSettingsPanel : Window
                 {
                     var value = Keyboard.Modifiers == ModifierKeys.None ? key.ToString() :
                         new KeyGestureConverter().ConvertToString(new KeyGesture(key, Keyboard.Modifiers)) ?? "";
+#if MACOS
+                    if (MacShortcuts.IsReserved(key, Keyboard.Modifiers))
+                    { MessageBox.Show(this, "这个快捷键由 macOS 使用，请换一个。", "快捷键无效"); return; }
+#endif
                     if (Shortcuts.Any(item => item.Field != fieldName &&
                         string.Equals((string?)typeof(EditorSetting).GetField(item.Field)!.GetValue(main.editorSetting),
                             value, StringComparison.OrdinalIgnoreCase)))

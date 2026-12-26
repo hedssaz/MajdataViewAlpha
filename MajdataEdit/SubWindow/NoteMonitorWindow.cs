@@ -66,7 +66,11 @@ internal sealed class NoteMonitorWindow : Window
         if(sections.Children.Count==0) sections.Children.Add(SessionTheme.Text(timings.FirstOrDefault()?.noteParseError ?? "当前槽位没有音符。",true));
     }
 
+#if MACOS
+    private sealed class MonitorPlot : DrawnElement
+#else
     private sealed class MonitorPlot : FrameworkElement
+#endif
     {
         private readonly NoteMonitor.Plot plot;
         private readonly NoteMonitor.Result timing;

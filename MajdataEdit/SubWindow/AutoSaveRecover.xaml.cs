@@ -67,7 +67,7 @@ public partial class AutoSaveRecover : Window
             Content = GetItemDisplayText(fileInfo, fumenInfo, isGlobal),
             ToolTip = GetItemDisplayText(fileInfo, fumenInfo, isGlobal)
         };
-        item.AddHandler(ListBoxItem.SelectedEvent, new RoutedEventHandler(ListBoxItem_Selected));
+        item.Selected += ListBoxItem_Selected;
         Autosave_Listbox.Items.Add(item);
     }
 
@@ -78,7 +78,7 @@ public partial class AutoSaveRecover : Window
 
         var currentRecoverItem = RecoverList[currentSelectedIndex];
 
-        Lb_Path.Content = currentRecoverItem.Item1.RawPath!.Replace('/', '\\');
+        Lb_Path.Content = currentRecoverItem.Item1.RawPath!.Replace('/', Path.DirectorySeparatorChar);
         Lb_Title.Content = currentRecoverItem.Item2.Title;
         Lb_Artist.Content = currentRecoverItem.Item2.Artist;
         Lb_Designer.Content = currentRecoverItem.Item2.Designer;
@@ -155,6 +155,9 @@ public partial class AutoSaveRecover : Window
 
     private void SetRtbFumenContent(string content)
     {
+#if MACOS
+        Rtb_Fumen.Text = content;
+#else
         Rtb_Fumen.Document.Blocks.Clear();
 
         if (content == null) return;
@@ -166,6 +169,7 @@ public partial class AutoSaveRecover : Window
             paragraph.Inlines.Add(line);
             Rtb_Fumen.Document.Blocks.Add(paragraph);
         }
+#endif
     }
 
     private void Btn_Easy_Click(object sender, RoutedEventArgs e)

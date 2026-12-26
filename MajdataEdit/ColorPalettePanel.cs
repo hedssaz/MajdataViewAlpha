@@ -18,9 +18,11 @@ internal sealed class ColorPalettePanel : Window
     private readonly TextBlock[] values = new TextBlock[3];
     private bool updating;
     private Color selected;
+#if !MACOS
     private Color beforePicking;
     private System.Drawing.Bitmap? screenPixel;
     private System.Drawing.Graphics? screenGraphics;
+#endif
 
     internal ColorPalettePanel()
     {
@@ -38,12 +40,25 @@ internal sealed class ColorPalettePanel : Window
         SessionTheme.Input(hex);
         hex.Margin = new Thickness(0, 0, 8, 0);
         Grid.SetColumn(hex, 1); hexRow.Children.Add(hex);
-        picker.Template = (ControlTemplate)FindResource("SidebarButton");
+        picker.SetResourceReference(Control.TemplateProperty, "SidebarButton");
         var icon = new System.Windows.Shapes.Path { Data = Geometry.Parse("M10,2 L14,6 M9,3 L13,7 M10,4 L3,11 L2,14 L5,13 L12,6"), StrokeThickness = 1.5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Stretch = Stretch.Uniform };
         icon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "ButtonForeground");
         picker.Content = icon;
         Grid.SetColumn(picker, 2); hexRow.Children.Add(picker);
         body.Children.Add(hexRow);
+#if MACOS
+        picker.Click += (_, _) =>
+        {
+            status.Text = "点击屏幕取色，Esc 取消";
+            ScreenColorSampler.Show(color =>
+            {
+                status.Text = "";
+                if (color is not { } picked) return;
+                SetColor(picked);
+                status.Text = "已取色 " + Hex(picked);
+            });
+        };
+#else
         picker.Click += (_, _) =>
         {
             if (Mouse.Capture(picker))
@@ -76,6 +91,7 @@ internal sealed class ColorPalettePanel : Window
         };
         picker.PreviewMouseMove += (_, _) => { if (screenPixel != null) PreviewScreenColor(); };
         Closed += (_, _) => FinishPicking(false);
+#endif
         hex.TextChanged += (_, _) =>
         {
             if (updating) return;
@@ -126,6 +142,7 @@ internal sealed class ColorPalettePanel : Window
         updating = false;
     }
 
+#if !MACOS
     private void PreviewScreenColor()
     {
         try
@@ -152,8 +169,11 @@ internal sealed class ColorPalettePanel : Window
         if (!accept) SetColor(beforePicking);
         else status.Text = "已取色 " + Hex(selected);
     }
+#endif
     private static string Hex(Color color) => $"{color.R:X2}{color.G:X2}{color.B:X2}";
 
+#if !MACOS
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool GetCursorPos(out System.Drawing.Point point);
+#endif
 }

@@ -1,0 +1,47 @@
+<wpf:Window x:Class="MajdataEdit.AlphaSyntaxHelp"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:wpf="clr-namespace:System.Windows"
+        xmlns:controls="clr-namespace:System.Windows.Controls"
+        xmlns:lex="http://wpflocalizeextension.codeplex.com"
+        WindowWidth="1104"
+        WindowHeight="781"
+        WindowMinWidth="884"
+        WindowMinHeight="581"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackground}">
+    <Grid Margin="14">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="210" />
+            <ColumnDefinition Width="12" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0"
+                Background="{DynamicResource ButtonsBackground}"
+                BorderBrush="{DynamicResource MenuSeparator}"
+                BorderThickness="1"
+                CornerRadius="7"
+                Padding="10">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top"
+                           Text="{lex:Loc AlphaSyntaxHelp}"
+                           Foreground="{DynamicResource ButtonForeground}"
+                           FontSize="16"
+                           FontWeight="SemiBold"
+                           Margin="5,3,5,10" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="NavigationPanel" />
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <Border Grid.Column="2"
+                Background="{DynamicResource ButtonsBackground}"
+                BorderBrush="{DynamicResource MenuSeparator}"
+                BorderThickness="1"
+                CornerRadius="7">
+            <controls:FlowDocumentScrollViewer x:Name="HelpViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" />
+        </Border>
+    </Grid>
+</wpf:Window>

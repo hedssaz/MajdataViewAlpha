@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace MajdataEdit;
 
@@ -7,10 +8,10 @@ namespace MajdataEdit;
 // button; only when even those buttons no longer fit does the strip overflow.
 public sealed class SidebarTabPanel : Panel
 {
-    private static double PreferredTabWidth => Math.Ceiling(new System.Windows.Media.FormattedText(
+    private static double PreferredTabWidth => Math.Ceiling(new FormattedText(
         "Edit 设置", System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-        new System.Windows.Media.Typeface(App.UiFontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
-        12, System.Windows.Media.Brushes.White, 1).Width) + 28;
+        new Typeface(App.UiFontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
+        12, Brushes.White, 1).Width) + 28;
     public static readonly DependencyProperty ViewportWidthProperty = DependencyProperty.Register(
         nameof(ViewportWidth), typeof(double), typeof(SidebarTabPanel),
         new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsMeasure));
@@ -24,13 +25,13 @@ public sealed class SidebarTabPanel : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        var count = InternalChildren.Cast<UIElement>().Count(child => child.Visibility != Visibility.Collapsed);
+        var count = Children.Cast<UIElement>().Count(child => child.Visibility != Visibility.Collapsed);
         if (count == 0) return new Size();
         var preferred = PreferredTabWidth;
-        var scale = Math.Min(1, ViewportWidth / (preferred * InternalChildren.Cast<UIElement>()
+        var scale = Math.Min(1, ViewportWidth / (preferred * Children.Cast<UIElement>()
             .Where(child => child.Visibility != Visibility.Collapsed).Sum(GetWidthMultiplier)));
         var total = 0d;
-        foreach (UIElement child in InternalChildren)
+        foreach (UIElement child in Children)
             if (child.Visibility != Visibility.Collapsed)
             {
                 var width = Math.Max(28, preferred * GetWidthMultiplier(child) * scale);
@@ -42,13 +43,13 @@ public sealed class SidebarTabPanel : Panel
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        var count = InternalChildren.Cast<UIElement>().Count(child => child.Visibility != Visibility.Collapsed);
+        var count = Children.Cast<UIElement>().Count(child => child.Visibility != Visibility.Collapsed);
         if (count == 0) return finalSize;
         var preferred = PreferredTabWidth;
-        var scale = Math.Min(1, ViewportWidth / (preferred * InternalChildren.Cast<UIElement>()
+        var scale = Math.Min(1, ViewportWidth / (preferred * Children.Cast<UIElement>()
             .Where(child => child.Visibility != Visibility.Collapsed).Sum(GetWidthMultiplier)));
         var left = 0d;
-        foreach (UIElement child in InternalChildren)
+        foreach (UIElement child in Children)
         {
             if (child.Visibility == Visibility.Collapsed) continue;
             var width = Math.Max(28, preferred * GetWidthMultiplier(child) * scale);

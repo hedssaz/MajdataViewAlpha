@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Media;
 using ICSharpCode.AvalonEdit;
 using ICSharpCode.AvalonEdit.Document;
@@ -48,7 +49,7 @@ internal sealed class ColorSectionBackgroundRenderer : IBackgroundRenderer
             drawingContext.DrawRectangle(
                 GetBrush(color),
                 null,
-                new System.Windows.Rect(0, top, textView.ActualWidth, height));
+                new Rect(0, top, textView.ActualWidth, height));
         }
     }
 
@@ -94,8 +95,7 @@ internal sealed class ColorSectionBackgroundRenderer : IBackgroundRenderer
             return brush;
 
         var color = (Color)ColorConverter.ConvertFromString("#" + hex);
-        color.A = 34;
-        brush = new SolidColorBrush(color);
+        brush = new SolidColorBrush(Color.FromArgb(34, color.R, color.G, color.B));
         brush.Freeze();
         brushes[hex] = brush;
         return brush;

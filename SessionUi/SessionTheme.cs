@@ -12,6 +12,17 @@ public static class SessionTheme
     {
         if (wheelSelectionDisabled) return;
         wheelSelectionDisabled = true;
+#if MACOS
+        InputElement.PointerWheelChangedEvent.AddClassHandler<ComboBox>((sender, e) => { if (!sender.IsDropDownOpen) ScrollPage(sender, e); }, RoutingStrategies.Tunnel);
+        InputElement.PointerWheelChangedEvent.AddClassHandler<Slider>(ScrollPage, RoutingStrategies.Tunnel);
+        static void ScrollPage(Control sender, PointerWheelEventArgs e)
+        {
+            e.Handled = true;
+            if (Avalonia.VisualTree.VisualExtensions.GetVisualParent(sender) is not Interactive parent || TopLevel.GetTopLevel(sender) is not { } root) return;
+            parent.RaiseEvent(new PointerWheelEventArgs(parent, e.Pointer, root, e.GetPosition(root), e.Timestamp, e.Properties, e.KeyModifiers, e.Delta)
+                { RoutedEvent = InputElement.PointerWheelChangedEvent });
+        }
+#else
         void OnWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
         {
             if (sender is ComboBox { IsDropDownOpen: true }) return;
@@ -26,6 +37,7 @@ public static class SessionTheme
             new System.Windows.Input.MouseWheelEventHandler(OnWheel));
         EventManager.RegisterClassHandler(typeof(Slider), UIElement.PreviewMouseWheelEvent,
             new System.Windows.Input.MouseWheelEventHandler(OnWheel));
+#endif
     }
     public static Brush Brush(string key, string fallback) =>
         Application.Current.TryFindResource(key) as Brush ?? (Brush)new BrushConverter().ConvertFromString(fallback)!;
@@ -74,6 +86,9 @@ public static class SessionTheme
     {
         var slider = new Slider { Minimum = 0, Maximum = 1, Height = 22, IsMoveToPointEnabled = true,
             Cursor = System.Windows.Input.Cursors.Hand };
+#if MACOS
+        slider.SetResourceReference(Control.TemplateProperty, "SessionPlaybackSlider");
+#else
         slider.Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(@"
 <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Slider'>
  <Grid Height='22' Margin='7,0'>
@@ -97,6 +112,7 @@ public static class SessionTheme
   </Track>
  </Grid>
 </ControlTemplate>");
+#endif
         return slider;
     }
     public static void Field(Panel panel, string label, Control control)
@@ -119,6 +135,17 @@ public static class SessionTheme
         BindBrush(control, Control.BackgroundProperty, "ButtonsBackground", "#343A43");
         BindBrush(control, Control.ForegroundProperty, "ButtonForeground", "#F4F7FA");
         BindBrush(control, Control.BorderBrushProperty, "MenuSeparator", "#525966"); control.BorderThickness = new Thickness(1);
+#if MACOS
+        if (control is ComboBox { IsEditable: true })
+            control.SetResourceReference(ItemsControl.ItemContainerThemeProperty, "SessionComboBoxItem");
+        else if (control is ComboBox)
+            control.SetResourceReference(Control.TemplateProperty, "SessionComboBox");
+        else if (control is TextBox)
+        {
+            control.Padding = new Thickness(0);
+            control.SetResourceReference(Control.TemplateProperty, "SessionTextBox");
+        }
+#else
         if (control is ComboBox combo)
         {
             var items = new Style(typeof(ComboBoxItem), Application.Current.TryFindResource(typeof(ComboBoxItem)) as Style);
@@ -177,6 +204,7 @@ public static class SessionTheme
                 ? new DynamicResourceExtension("AccentBrush") : Brush("AccentBrush", "#72B4D4")));
             template.Triggers.Add(focus); control.Template = template;
         }
+#endif
     }
     public static Button Button(string title, bool primary = false)
     {
@@ -184,11 +212,16 @@ public static class SessionTheme
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 8, 0), Cursor = System.Windows.Input.Cursors.Hand };
         if (Application.Current.TryFindResource("UiFontFamily") is FontFamily font) button.FontFamily = font;
+#if !MACOS
         var style = new Style(typeof(Button), Application.Current.TryFindResource(typeof(Button)) as Style);
+#endif
         button.BorderThickness = new Thickness(1);
         BindBrush(button, Control.BackgroundProperty, "ButtonsBackground", "#343A43");
         BindBrush(button, Control.ForegroundProperty, "ButtonForeground", "#F4F7FA");
         BindBrush(button, Control.BorderBrushProperty, "MenuSeparator", "#525966");
+#if MACOS
+        button.SetResourceReference(Control.TemplateProperty, "SessionButton");
+#else
         button.Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(@"
 <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'>
  <Border Name='frame' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='4' Padding='{TemplateBinding Padding}'>
@@ -198,6 +231,7 @@ public static class SessionTheme
 </ControlTemplate>");
         var disabled = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
         disabled.Setters.Add(new Setter(UIElement.OpacityProperty, 0.45)); style.Triggers.Add(disabled); button.Style = style;
+#endif
         if (primary) { button.FontWeight = FontWeights.SemiBold;
             BindBrush(button, Control.BorderBrushProperty, "AccentBrush", "#72B4D4"); button.BorderThickness = new Thickness(1); }
         return button;

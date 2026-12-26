@@ -138,6 +138,10 @@ internal sealed partial class ChartListPanel : Window
     {
         if (importing) return;
         // Native folder chooser; importing only records paths, never moves chart/media files.
+#if MACOS
+        var picker = new Microsoft.Win32.OpenFolderDialog { Title = "选择包含谱面的文件夹（包括子文件夹）" };
+        var folder = picker.ShowDialog(main) == true ? picker.FolderName : null;
+#else
         dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
         string? folder = null;
         try
@@ -146,6 +150,7 @@ internal sealed partial class ChartListPanel : Window
             if (picked != null) folder = picked.Self.Path;
         }
         finally { System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell); }
+#endif
         if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return;
         importing = true; SetStatus("正在扫描…");
         try

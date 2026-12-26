@@ -75,7 +75,11 @@ internal static class ThemeManager
     public static IReadOnlyList<EditorTheme> LoadThemes()
     {
         EnsureDefaultThemeFile();
-        var themes = Directory.GetFiles(ThemeDirectory, "*.json")
+        // The two folders differ only on macOS, where the program folder is read-only.
+        var userDirectory = Path.Combine(MajdataCore.AlphaSession.DataFolder(AppContext.BaseDirectory), "Themes");
+        Directory.CreateDirectory(userDirectory);
+        var themes = new[] { userDirectory, ThemeDirectory }.Distinct()
+            .SelectMany(directory => Directory.GetFiles(directory, "*.json"))
             .Select(LoadTheme)
             .Where(theme => theme != null)
             .Cast<EditorTheme>()
@@ -99,6 +103,9 @@ internal static class ThemeManager
     public static void ApplyApplicationResources(EditorTheme theme)
     {
         CurrentTheme = theme;
+#if MACOS
+        Application.Current.RequestedThemeVariant = IsLight(theme) ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark;
+#endif
         SetBrush("WindowBackground", theme.windowBackground);
         // Existing user themes predate the separate panel surface.
         SetBrush("PanelBackground", theme.panelBackground.Length == 0 ? theme.windowBackground : theme.panelBackground);
@@ -131,8 +138,17 @@ internal static class ThemeManager
     public static void ApplyEditor(TextEditor editor, EditorTheme theme)
     {
         var background = BrushFrom(theme.editorBackground);
+#if MACOS
+        // AvaloniaEdit's text area is only as wide as its text and paints its background several times.
+        // Both surfaces go into the editor's own background, where a translucent colour counts twice.
+        background.Color = Color.FromArgb((byte)(255 - (255 - background.Color.A) * (255 - background.Color.A) / 255),
+            background.Color.R, background.Color.G, background.Color.B);
+        editor.Background = background;
+        editor.TextArea.Background = Brushes.Transparent;
+#else
         editor.Background = background;
         editor.TextArea.Background = background;
+#endif
         editor.Foreground = BrushFrom(theme.editorForeground);
         Editor.GlyphSelectionRenderer.Apply(editor, BrushFrom(theme.editorSelection));
         // Keep the scrollbar corner consistent with the editor surface.

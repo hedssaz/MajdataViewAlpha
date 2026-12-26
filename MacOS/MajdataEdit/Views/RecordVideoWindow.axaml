@@ -1,0 +1,167 @@
+<wpf:Window x:Class="MajdataEdit.RecordVideoWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:wpf="clr-namespace:System.Windows"
+        xmlns:lex="http://wpflocalizeextension.codeplex.com"
+        Title="导出视频" WindowHeight="571" WindowWidth="684" Background="{DynamicResource WindowBackground}"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        ShowInTaskbar="False">
+    <Grid Margin="14" Background="{DynamicResource WindowBackground}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="190" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="0" />
+                <ColumnDefinition Width="0" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="2" Grid.Row="0" Width="128" Height="128" HorizontalAlignment="Center" Margin="0,0,0,12"
+                    Background="{DynamicResource EditorBackground}" BorderBrush="{DynamicResource MenuSeparator}"
+                    BorderThickness="1" CornerRadius="7" Padding="6">
+                <Image x:Name="CoverPreview" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
+            </Border>
+            <Grid Grid.Column="2" Grid.Row="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="62" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Row="0" Grid.ColumnSpan="2" x:Name="DifficultyText" Foreground="{DynamicResource HelperForeground}" FontWeight="Bold" FontSize="16" Margin="0,0,0,8" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="{lex:Loc SongTitleLabel}" Foreground="{DynamicResource ButtonForeground}" VerticalAlignment="Center" />
+                <TextBox x:Name="TitleBox" Grid.Row="1" Grid.Column="1" Margin="0,3" />
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="{lex:Loc ArtistLabel}" Foreground="{DynamicResource ButtonForeground}" VerticalAlignment="Center" />
+                <TextBox x:Name="ArtistBox" Grid.Row="2" Grid.Column="1" Margin="0,3" />
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="{lex:Loc DesignerLabel}" Foreground="{DynamicResource ButtonForeground}" VerticalAlignment="Center" />
+                <TextBox x:Name="DesignerBox" Grid.Row="3" Grid.Column="1" Margin="0,3" />
+                <TextBlock Grid.Row="4" Grid.Column="0" Text="{lex:Loc LevelLabel}" Foreground="{DynamicResource ButtonForeground}" VerticalAlignment="Center" />
+                <TextBox x:Name="LevelBox" Grid.Row="4" Grid.Column="1" Margin="0,3" FontFamily="Cascadia Mono, Menlo" />
+                <Grid Grid.Row="5" Grid.ColumnSpan="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="62" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="BPM" Foreground="{DynamicResource ButtonForeground}" VerticalAlignment="Center" />
+                    <TextBox x:Name="BpmBox" Grid.Column="1" Margin="0,3" FontFamily="Cascadia Mono, Menlo" />
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Clock" Foreground="{DynamicResource ButtonForeground}" VerticalAlignment="Center" />
+                    <TextBox x:Name="ClockBox" Grid.Row="1" Grid.Column="1" Margin="0,3" FontFamily="Cascadia Mono, Menlo" />
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <Border Grid.Row="1" Height="1" Background="{DynamicResource MenuSeparator}" Margin="0,10" />
+
+        <Grid Grid.Row="2" Margin="0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="{lex:Loc ExportOptions}" Foreground="{DynamicResource HelperForeground}" FontWeight="Bold" Margin="0,0,0,4" />
+                <Grid Margin="0,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="84" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{lex:Loc FrameRate}" Foreground="{DynamicResource ButtonForeground}" VerticalAlignment="Center" />
+                    <ComboBox x:Name="FrameRateBox" Grid.Column="1" Width="120" HorizontalAlignment="Left"><ComboBoxItem Content="60 fps" IsSelected="True" /><ComboBoxItem Content="120 fps" /></ComboBox>
+                </Grid>
+                <Grid Margin="0,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="84" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{lex:Loc Resolution}" Foreground="{DynamicResource ButtonForeground}" VerticalAlignment="Center" />
+                    <!-- Standard dropdown matching the frame-rate field; custom resolutions use the adjacent input fields. -->
+                    <WrapPanel Grid.Column="1">
+                    <ComboBox x:Name="ResolutionBox" Width="120">
+                        <ComboBoxItem Content="{lex:Loc KeepCurrentResolution}" IsSelected="True" />
+                        <ComboBoxItem Content="3840 × 2160" />
+                        <ComboBoxItem Content="2560 × 1440" />
+                        <ComboBoxItem Content="1920 × 1080" />
+                        <ComboBoxItem Content="1280 × 720" />
+                        <ComboBoxItem Content="1440 × 1440" />
+                        <ComboBoxItem Content="1080 × 1080" />
+                        <ComboBoxItem Content="720 × 720" />
+                        <ComboBoxItem Content="512 × 512" />
+                        <ComboBoxItem Content="{lex:Loc CustomOption}" />
+                    </ComboBox>
+                    <TextBox x:Name="CustomResolutionBox" Width="94" Margin="8,0,0,0"
+                             VerticalContentAlignment="Center" FontFamily="Cascadia Mono, Menlo"
+                             IsVisible="False" ToolTip.Tip="{lex:Loc EvenResolutionTip}" />
+                    </WrapPanel>
+                </Grid>
+                <Grid Margin="0,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="84" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{lex:Loc SongCard}" Foreground="{DynamicResource ButtonForeground}" VerticalAlignment="Center" />
+                    <Grid Grid.Column="1">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="0" />
+                            <ColumnDefinition Width="0" />
+                            <ColumnDefinition Width="0" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox x:Name="SongDetailStyleBox" Grid.Column="0">
+                            <ComboBoxItem Content="{lex:Loc OriginalStyle}" />
+                            <ComboBoxItem Content="{lex:Loc OfficialStyleCover}" />
+                        </ComboBox>
+                        <Button x:Name="RefreshPreviewButton" Grid.Column="0" Grid.Row="1" HorizontalAlignment="Left" Margin="0,6,0,0" Width="96" Height="28"
+                                Content="{lex:Loc RefreshPreview}" Click="RefreshPreviewButton_Click" />
+                    </Grid>
+                </Grid>
+                <StackPanel x:Name="UtageOptionsPanel" Orientation="Vertical" Margin="84,4,0,2"
+                            IsVisible="False">
+                    <TextBlock Text="{lex:Loc UtageLabel}" Foreground="{DynamicResource ButtonForeground}"
+                               VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBox x:Name="UtageLabelBox" Width="92" MaxLength="12"
+                             HorizontalContentAlignment="Center" TextWrapping="NoWrap"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+                    <CheckBox x:Name="UtageCoopBox" Content="{lex:Loc UtageCoop}" Margin="0,6,0,0"
+                              VerticalAlignment="Center" />
+                </StackPanel>
+                <Grid Margin="0,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="84" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{lex:Loc IntroBackground}" Foreground="{DynamicResource ButtonForeground}" VerticalAlignment="Center" />
+                    <ComboBox x:Name="ViewIntroStyleBox" Grid.Column="1" Width="180" HorizontalAlignment="Left">
+                        <ComboBoxItem Content="{lex:Loc OriginalStyle}" />
+                        <ComboBoxItem Content="CiRCLE PLUS" />
+                        <ComboBoxItem Content="CiRCLE" />
+                        <ComboBoxItem Content="X-VERSE-X" />
+                        <ComboBoxItem Content="Mate" />
+                        <ComboBoxItem Content="MAGiCAL" />
+                    </ComboBox>
+                </Grid>
+                <CheckBox x:Name="SongDetailBox" Content="{lex:Loc ShowSongIntro}" Margin="84,4,0,0" />
+                <CheckBox x:Name="AllPerfectBox" Content="{lex:Loc ShowAllPerfectEnding}" Margin="84,4,0,0" />
+            </StackPanel>
+        </Grid>
+
+        <TextBlock x:Name="StatusText" Grid.Row="3" Margin="0,12,0,8" TextWrapping="Wrap" Foreground="{DynamicResource HelperForeground}" />
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="StartButton" Content="{lex:Loc StartRecording}" Width="112" Height="30" Click="StartButton_Click" />
+            <Button x:Name="CancelButton" Content="{lex:Loc Cancel}" IsVisible="False" Width="74" Height="30" Margin="10,0,0,0" Click="CancelButton_Click" />
+        </StackPanel>
+    </Grid>
+</wpf:Window>

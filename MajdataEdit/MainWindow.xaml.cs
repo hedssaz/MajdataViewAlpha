@@ -32,6 +32,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+#if !MACOS
         if (!IsBatchWorker && startupPresentationOrigin != null)
         {
             Opacity = 0;
@@ -43,13 +44,20 @@ public partial class MainWindow : Window
             };
             Dispatcher.UnhandledException += StartupPresentationFailed;
         }
+#endif
         Closed += (_, _) => RestoreStartupView();
         if (IsBatchWorker)
         {
             ShowInTaskbar = false;
             ShowActivated = false;
+#if MACOS
+            // A minimised window would show up in the Dock, and macOS moves a titled one back on screen.
+            WindowStyle = WindowStyle.None;
+            AllowsTransparency = true;
+#else
             WindowStyle = WindowStyle.ToolWindow;
             WindowState = WindowState.Minimized;
+#endif
             Left = Top = -32000;
             Opacity = 0;
             Loaded += (_, _) => Hide();
@@ -150,7 +158,7 @@ public partial class MainWindow : Window
             return;
         try
         {
-            File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "startup-trace.log"),
+            File.AppendAllText(Path.Combine(MajdataCore.AlphaSession.DataFolder(AppContext.BaseDirectory), "startup-trace.log"),
                 $"+{StartupStopwatch.ElapsedMilliseconds}ms {phase}\r\n");
         }
         catch
@@ -231,6 +239,13 @@ public partial class MainWindow : Window
         // Clear the previous run marker before opening a chart. initFromFile then
         // creates the marker for this run, preserving crash recovery.
         SafeTerminationDetector.Of().RecordProgramClose();
+#if MACOS
+        if (ChartArgument is { } requestedChart)
+        {
+            initFromFile(requestedChart);
+        }
+        else
+#endif
         if (!previousTerminationWasSafe && !IsBatchWorker)
         {
             TraceStartup("recovery MessageBox shown");
@@ -298,7 +313,7 @@ public partial class MainWindow : Window
             return;
         }
         var session = MajdataCore.AlphaSession.Current;
-        if (!editorUiReady || GetPairedViewWindow() == IntPtr.Zero ||
+        if (!editorUiReady || !PairedViewHasWindow() ||
             session != null && !File.Exists(Path.Combine(session.DirectoryPath, "view-ready")))
         {
             viewAlignmentTimer!.Interval = TimeSpan.FromMilliseconds(150);
@@ -390,8 +405,12 @@ public partial class MainWindow : Window
         visualEffectRefreshTimer.Stop();
 
         if (closeView)
+#if MACOS
+            ViewApp.Close(MajdataCore.AlphaSession.Current!);
+#else
             foreach (var view in viewProcesses)
                 view.CloseMainWindow();
+#endif
         if (closePet)
             foreach (var pet in petProcesses)
                 pet.Kill();
@@ -777,6 +796,15 @@ public partial class MainWindow : Window
             return;
         }
 
+#if MACOS
+        var libDir = Path.Combine(AppContext.BaseDirectory, "tools", "MaiMuriDX", "lib");
+        var python = await PythonLocator.FindAsync();
+        if (python == null)
+        {
+            MessageBox.Show("无理检查需要 Python 3.10 或更高版本，这台 Mac 上没有找到。", GetLocalizedString("MuriCheckExternal"));
+            return;
+        }
+#else
         // Prefer bundled MaiMuriDX at tools\MaiMuriDX\lib, then fall back to desktop version 1.1.0.
         var candidates = new[]
         {
@@ -792,6 +820,8 @@ public partial class MainWindow : Window
                 GetLocalizedString("MuriCheckExternal"));
             return;
         }
+        var python = Path.Combine(libDir, "python.exe");
+#endif
 
         var tempChart = MajdataCore.AlphaSession.ChartWorkFile(maidataDir, "majedit_muri_chart.txt");
         var tempReport = MajdataCore.AlphaSession.ChartWorkFile(maidataDir, "majedit_muri_report.txt");
@@ -804,13 +834,17 @@ public partial class MainWindow : Window
 
             var psi = new ProcessStartInfo
             {
-                FileName = Path.Combine(libDir, "python.exe"),
+                FileName = python,
                 WorkingDirectory = libDir,
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
             };
+#if MACOS
+            // A compiled copy beside the source would break the app's signature.
+            psi.Environment["PYTHONDONTWRITEBYTECODE"] = "1";
+#endif
             psi.ArgumentList.Add(Path.Combine(libDir, "cli.py"));
             psi.ArgumentList.Add("-f");
             psi.ArgumentList.Add(tempChart);
@@ -1546,7 +1580,12 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+#if MACOS
+        // A trackpad also scrolls sideways, along the direction of the waveform.
+        ScrollWave(Math.Abs(e.DeltaX) > Math.Abs(e.Delta) ? -e.DeltaX : -e.Delta, syncCaret: true);
+#else
         ScrollWave(-e.Delta, syncCaret: true);
+#endif
     }
 
     private Point wavePointerDown;

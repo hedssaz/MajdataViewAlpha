@@ -1,0 +1,89 @@
+<wpf:UserControl x:Class="MajdataEdit.MediaTimelineEditor"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:wpf="clr-namespace:System.Windows.Controls"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="True"
+             DragDrop.AllowDrop="True"
+             Background="{DynamicResource EditorBackground}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="34" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="28" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="{DynamicResource ButtonsBackground}"
+                BorderBrush="{DynamicResource MenuSeparator}" BorderThickness="0,0,0,1">
+            <ScrollViewer x:Name="ToolbarButtonsScroll" HorizontalScrollBarVisibility="Hidden"
+                          VerticalScrollBarVisibility="Disabled"
+                          Background="{DynamicResource ButtonsBackground}">
+            <DockPanel Margin="6,3" Height="26" LastChildFill="False">
+                <Button Content="← 编辑" Width="62" Margin="0,0,8,0" Click="Close_Click"
+                        Theme="{DynamicResource DarkButton}" />
+                <CheckBox x:Name="SnapCheck" Content="吸附到一拍" IsChecked="True"
+                          VerticalAlignment="Center" Margin="2,0,8,0"
+                          Foreground="{DynamicResource ButtonForeground}"
+                          Background="{DynamicResource ButtonsBackground}"
+                          BorderBrush="{DynamicResource MenuSeparator}"
+                          Theme="{DynamicResource DarkCheck}" />
+                <Button Content="切割" Width="44" Margin="0,0,4,0" Click="Split_Click"
+                        Theme="{DynamicResource DarkButton}" />
+                <Button Content="复制" Width="44" Margin="0,0,4,0" Click="Copy_Click"
+                        Theme="{DynamicResource DarkButton}" />
+                <Button Content="粘贴" Width="44" Margin="0,0,4,0" Click="Paste_Click"
+                        Theme="{DynamicResource DarkButton}" />
+                <Button Content="删除" Width="44" Margin="0,0,9,0" Click="Delete_Click"
+                        Theme="{DynamicResource DarkButton}" />
+                <Button Content="导出音频" Width="72" Margin="0,0,4,0" Click="ExportAudio_Click"
+                        Theme="{DynamicResource DarkButton}" />
+                <Button Content="导出视频" Width="72" Margin="0,0,9,0" Click="ExportVideo_Click"
+                        Theme="{DynamicResource DarkButton}" />
+                <TextBlock Text="缩放" VerticalAlignment="Center" Margin="0,0,4,0"
+                           Foreground="{DynamicResource ButtonForeground}" />
+                <Slider x:Name="ZoomSlider" Minimum="4" Maximum="160" Value="16" Width="124" Height="20"
+                        VerticalAlignment="Center" />
+            </DockPanel>
+            </ScrollViewer>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <ScrollBar x:Name="ToolbarScrollBar" Grid.Row="0" Orientation="Horizontal" Height="12"
+                       IsVisible="False"
+                       Background="{DynamicResource ScrollTrack}" Foreground="{DynamicResource ScrollThumb}" />
+            <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="82" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Background="{DynamicResource ButtonsBackground}"
+                    BorderBrush="{DynamicResource MenuSeparator}" BorderThickness="0,0,1,0" ClipToBounds="True">
+                <Canvas x:Name="TrackLabelCanvas" ClipToBounds="True" />
+            </Border>
+            <ScrollViewer x:Name="TimelineScroll" Grid.Column="1"
+                          HorizontalScrollBarVisibility="Visible" VerticalScrollBarVisibility="Auto"
+                          Background="{DynamicResource ScrollTrack}">
+                <Canvas x:Name="TimelineCanvas" Height="190" MinWidth="900"
+                        Background="{DynamicResource EditorBackground}" />
+            </ScrollViewer>
+            </Grid>
+        </Grid>
+
+        <Border Grid.Row="2" Background="{DynamicResource ButtonsBackground}"
+                BorderBrush="{DynamicResource MenuSeparator}" BorderThickness="0,1,0,0">
+            <DockPanel Margin="8,0">
+                <ProgressBar x:Name="ExportProgress" DockPanel.Dock="Right" Width="150" Height="8"
+                             Margin="8,0,0,0" VerticalAlignment="Center" IsIndeterminate="True"
+                             IsVisible="False" Foreground="{DynamicResource ScrollThumbHover}"
+                             Background="{DynamicResource ScrollTrack}" />
+                <TextBlock x:Name="CursorText" Text="播放头 00:00.000" VerticalAlignment="Center" />
+                <TextBlock x:Name="StatusText" Text="拖入音频、视频或图片；图片默认 5 秒，拖动片段两侧可调整时长。"
+                           Margin="18,0,0,0" VerticalAlignment="Center"
+                           Foreground="{DynamicResource HelperForeground}" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</wpf:UserControl>

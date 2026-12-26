@@ -60,6 +60,7 @@ internal sealed class MediaBeatCountDialog : Window
             Width = 78,
             IsCancel = true
         };
+        cancel.Click += (_, _) => Close();
         buttons.Children.Add(ok);
         buttons.Children.Add(cancel);
         Grid.SetRow(buttons, 2);
@@ -70,8 +71,7 @@ internal sealed class MediaBeatCountDialog : Window
     public static double? ShowDialog(Window owner)
     {
         var dialog = new MediaBeatCountDialog { Owner = owner };
-        dialog.beatCountBox.SelectAll();
-        dialog.beatCountBox.Focus();
+        dialog.Loaded += (_, _) => { dialog.beatCountBox.SelectAll(); dialog.beatCountBox.Focus(); };
         dialog.ShowDialog();
         return dialog.result;
     }

@@ -15,4 +15,5 @@ mkdir -p "$work/Packages"
     exit 1
 }
 rsync -a --delete "$work/Build/MacOS/MajdataView.app/" "$root/Build/MacOS/MajdataView.app/"
+"$root/MacOS/add-encoders.sh"
 echo "Built $root/Build/MacOS/MajdataView.app"

@@ -79,6 +79,9 @@ public partial class MainWindow
         button.Tag = startupPresentationOrigin != null;
         button.FocusVisualStyle = null; button.BorderThickness = new Thickness(0);
         button.Background = Brushes.Transparent;
+#if MACOS
+        button.SetResourceReference(Control.TemplateProperty, "PetButton");
+#else
         button.Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(@"
 <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:sys='clr-namespace:System;assembly=mscorlib' TargetType='Button'>
  <Border Name='surface' Background='Transparent' CornerRadius='3'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>
@@ -86,9 +89,10 @@ public partial class MainWindow
  <Trigger Property='Tag'><Trigger.Value><sys:Boolean>True</sys:Boolean></Trigger.Value><Setter TargetName='surface' Property='Background' Value='{DynamicResource SelectionBackground}'/></Trigger>
  <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='surface' Property='Background' Value='{DynamicResource MenuSeparator}'/></Trigger>
 </ControlTemplate.Triggers></ControlTemplate>");
+#endif
         button.ToolTip = "桌宠 · 拖到这里收回，拖出图标恢复桌宠，点击打开菜单";
         var petIcon = new Border { Width = 18, Height = 18,
-            OpacityMask = new ImageBrush(new BitmapImage(new Uri("pack://application:,,,/MajdataEdit;component/Image/PetDock.png"))) { Stretch = Stretch.Uniform } };
+            OpacityMask = new ImageBrush((BitmapSource)new BitmapImage(new Uri("pack://application:,,,/MajdataEdit;component/Image/PetDock.png"))) { Stretch = Stretch.Uniform } };
         petIcon.SetResourceReference(Border.BackgroundProperty, "ButtonForeground");
         button.Content = petIcon;
         Grid.SetColumnSpan(button, 4); Panel.SetZIndex(button, 60);

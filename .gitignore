@@ -29,6 +29,7 @@ UserSettings/
 !MajdataEdit/MajdataEdit.csproj
 !MajdataEdit/MajdataEdit.sln
 !MajdataLauncher/MajdataLauncher.csproj
+!MacOS/**/*.csproj
 ._*
 *.tmp
 *.user

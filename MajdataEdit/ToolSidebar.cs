@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -54,8 +55,12 @@ public partial class MainWindow
             VerticalAlignment = VerticalAlignment.Stretch, Background = Brushes.Transparent, Visibility = Visibility.Collapsed };
         toolSidebarSplitter.FocusVisualStyle = null;
         toolSidebarSplitter.Margin = new Thickness(-5, 24, 0, 0);
+#if MACOS
+        toolSidebarSplitter.SetResourceReference(Control.TemplateProperty, "TransparentGridSplitter");
+#else
         toolSidebarSplitter.Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(
             "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='GridSplitter'><Border Background='Transparent'/></ControlTemplate>");
+#endif
         toolSidebarSplitter.DragCompleted += (_, _) =>
         {
             var total = editorColumn.ActualWidth + toolSidebarColumn.ActualWidth;
@@ -65,8 +70,12 @@ public partial class MainWindow
         chartFilesSplitter = new GridSplitter { Width = 5, HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Stretch, Margin = new Thickness(0, 24, 0, 0),
             ResizeDirection = GridResizeDirection.Columns, ResizeBehavior = GridResizeBehavior.CurrentAndNext,
-            Background = Brushes.Transparent, Visibility = Visibility.Collapsed, FocusVisualStyle = null,
-            Template = toolSidebarSplitter.Template };
+            Background = Brushes.Transparent, Visibility = Visibility.Collapsed, FocusVisualStyle = null };
+#if MACOS
+        chartFilesSplitter.SetResourceReference(Control.TemplateProperty, "TransparentGridSplitter");
+#else
+        chartFilesSplitter.Template = toolSidebarSplitter.Template;
+#endif
         chartFilesSplitter.DragStarted += (_, _) =>
         {
             StopPaneSizeAnimation(chartFilesPane!, chartFilesColumn, ColumnDefinition.WidthProperty);
@@ -107,6 +116,9 @@ public partial class MainWindow
             Background = SessionTheme.Brush("WindowBackground", "#20242B"), Foreground = SessionTheme.Brush("ButtonForeground", "#F4F7FA") };
         sidebar.SetResourceReference(BackgroundProperty, "PanelBackground");
         sidebar.SetResourceReference(ForegroundProperty, "ButtonForeground");
+#if MACOS
+        sidebar.SetResourceReference(Control.TemplateProperty, "SidebarTabControl");
+#else
         sidebar.Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(@"
 <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:local='clr-namespace:MajdataEdit;assembly=MajdataEdit' TargetType='TabControl'>
  <Border Background='{TemplateBinding Background}' BorderBrush='{DynamicResource MenuSeparator}' BorderThickness='1,0,1,0'>
@@ -136,6 +148,7 @@ public partial class MainWindow
  </ControlTemplate.Triggers>
 </ControlTemplate>")));
         sidebar.ItemContainerStyle = itemStyle;
+#endif
         return sidebar;
     }
     private bool FocusTool<T>() where T : Window
@@ -394,7 +407,8 @@ public partial class MainWindow
         caption.ToolTip = detach == null ? null : "拖出侧边栏可作为独立窗口";
         var close = new Button { Width = 20, Height = 20, Margin = new Thickness(0), VerticalAlignment = VerticalAlignment.Center,
             Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0),
-            FocusVisualStyle = null, Template = (ControlTemplate)FindResource("TabCloseButton"), ToolTip = "关闭标签" };
+            FocusVisualStyle = null, ToolTip = "关闭标签" };
+        close.SetResourceReference(Control.TemplateProperty, "TabCloseButton");
         DockPanel.SetDock(close, Dock.Right); header.Children.Add(close);
         header.Children.Add(caption);
         var tab = new TabItem { Header = header, Content = content };
@@ -456,11 +470,15 @@ public partial class MainWindow
     {
         popup.Show();
         // Continue the held gesture in the native window until mouse release.
+#if MACOS
+        WindowDrag.FollowMouse(popup);
+#else
         if (Mouse.LeftButton == MouseButtonState.Pressed)
         {
             try { popup.DragMove(); }
             catch (InvalidOperationException) { /* The button was released while Show created the HWND. */ }
         }
+#endif
     }
     private static void NormalizeToolControls(DependencyObject root)
     {
@@ -471,12 +489,16 @@ public partial class MainWindow
             if (LogicalTreeHelper.GetParent(root) is Grid) ((Control)root).Width = double.NaN;
             SessionTheme.Input((Control)root);
         }
-        if (root is Button button && (double.IsNaN(button.Height) || button.Height <= 40))
+        if (root is Button button && root is not ToggleButton && (double.IsNaN(button.Height) || button.Height <= 40))
         {
             var appearance = SessionTheme.Button("");
             button.Height = 30; button.MinHeight = 30; button.FontSize = 13;
             button.FontFamily = appearance.FontFamily; button.Padding = new Thickness(8, 0, 8, 0);
+#if MACOS
+            button.SetResourceReference(Control.TemplateProperty, "SessionButton");
+#else
             button.Template = appearance.Template;
+#endif
             button.SetResourceReference(Control.BackgroundProperty, "ButtonsBackground");
             button.SetResourceReference(Control.ForegroundProperty, "ButtonForeground");
             button.SetResourceReference(Control.BorderBrushProperty, "MenuSeparator");

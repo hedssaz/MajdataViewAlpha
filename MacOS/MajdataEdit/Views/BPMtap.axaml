@@ -1,0 +1,41 @@
+<wpf:Window x:Class="MajdataEdit.BPMtap"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:wpf="clr-namespace:System.Windows"
+        Title="BPM" WindowHeight="481" WindowWidth="354" WindowMinWidth="284" WindowStartupLocation="CenterScreen"
+        Topmost="True">
+    <wpf:Window.Resources>
+        <ControlTheme x:Key="TempoHeaderStyle" TargetType="TableViewColumnHeader">
+            <Setter Property="Foreground" Value="{DynamicResource ButtonForeground}" />
+            <Setter Property="Background" Value="{DynamicResource ButtonsBackground}" />
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+    </wpf:Window.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="{DynamicResource WindowBackground}">
+    <StackPanel Margin="10">
+    <Grid Height="142">
+        <Button x:Name="Tap_Button" Content="Tap" Height="100"
+                Margin="19,10,19,0" VerticalAlignment="Top"
+                FontSize="18" Background="{DynamicResource ButtonsBackground}"
+                Foreground="{DynamicResource ButtonForeground}" ClickMode="Press"
+                Theme="{DynamicResource DarkButton}" Click="Tap_Button_Click" />
+        <Button x:Name="Reset_Button" Content="Reset" Height="18"
+                Margin="19,115,19,0" VerticalAlignment="Top"
+                FontSize="11" Background="{DynamicResource ButtonsBackground}"
+                Foreground="{DynamicResource ButtonForeground}"
+                Theme="{DynamicResource DarkButton}" Click="Reset_Button_Click" />
+
+    </Grid>
+    <StackPanel x:Name="DetectionPanel" />
+    </StackPanel>
+    </ScrollViewer>
+
+</wpf:Window>

@@ -1,0 +1,46 @@
+<wpf:Window x:Name="InfomationWindow" x:Class="MajdataEdit.Infomation"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:wpf="clr-namespace:System.Windows"
+        xmlns:lex="http://wpflocalizeextension.codeplex.com"
+        Title="Infomation" WindowHeight="378.289" WindowWidth="651.14" ResizeMode="NoResize"
+        Background="{DynamicResource WindowBackground}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="12">
+            <Image x:Name="SaltImage" Height="160" Width="160" Stretch="Uniform" Source="avares://MajdataEdit/Image/bg_dummy.jpg" Margin="0,0,0,10"/>
+            <WrapPanel Margin="0,0,0,8">
+                <Button x:Name="ReadTrackButton" Content="{lex:Loc LoadFromTrack}" Click="ReadTrackButton_Click" Margin="0,0,6,6"/>
+                <Button x:Name="ReadFileButton" Content="{lex:Loc LoadFromFile}" Click="ReadFileButton_Click" Margin="0,0,0,6"/>
+            </WrapPanel>
+            <TextBlock Text="Title" Foreground="{DynamicResource ButtonForeground}"/>
+            <TextBox x:Name="TitleTextbox" Margin="0,5,0,10"/>
+            <TextBlock Text="Artist" Foreground="{DynamicResource ButtonForeground}"/>
+            <TextBox x:Name="ArtistTextbox" Margin="0,5,0,10"/>
+            <TextBlock Text="Designer" Foreground="{DynamicResource ButtonForeground}"/>
+            <TextBox x:Name="DesignTextbox" Margin="0,5,0,10"/>
+            <TextBlock Text="Cover 封面" Foreground="{DynamicResource ButtonForeground}"/>
+            <Grid Margin="0,5,0,10">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <TextBox x:Name="CoverTextbox" IsReadOnly="True"/>
+                <Button Grid.Column="1" Content="选择" Tag="Cover" Click="SelectAsset_Click" Margin="6,0,0,0"/>
+            </Grid>
+            <TextBlock Text="Background 背景" Foreground="{DynamicResource ButtonForeground}"/>
+            <Grid Margin="0,5,0,10">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <TextBox x:Name="BackgroundTextbox" IsReadOnly="True"/>
+                <Button Grid.Column="1" Content="选择" Tag="Background" Click="SelectAsset_Click" Margin="6,0,0,0"/>
+            </Grid>
+            <TextBlock Text="Audio 音频" Foreground="{DynamicResource ButtonForeground}"/>
+            <Grid Margin="0,5,0,10">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <TextBox x:Name="AudioTextbox" IsReadOnly="True"/>
+                <Button Grid.Column="1" Content="选择" Tag="Audio" Click="SelectAsset_Click" Margin="6,0,0,0"/>
+            </Grid>
+            <TextBlock Text="BPM" Foreground="{DynamicResource ButtonForeground}"/>
+            <TextBox x:Name="BpmTextbox" Margin="0,5,0,10"/>
+            <TextBlock Text="Clock" Foreground="{DynamicResource ButtonForeground}"/>
+            <TextBox x:Name="ClockCountTextbox" Margin="0,5,0,10"/>
+            <TextBlock Text="Other Commands" Foreground="{DynamicResource ButtonForeground}"/>
+            <TextBox x:Name="OtherTextbox" Height="112" Margin="0,5,0,10" AcceptsReturn="True" TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+        </StackPanel>
+    </ScrollViewer>
+</wpf:Window>

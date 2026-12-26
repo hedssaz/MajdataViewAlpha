@@ -17,27 +17,22 @@ public partial class EditorSettingPanel
     private DrawingImage SlideSamples(string skin, bool head = true, string file = "slide.png")
     {
         var drawing = new DrawingGroup();
-        using (var context = drawing.Open())
+        drawing.Children.Add(EmptySample());
+        var path = PreviewPath(skin, file);
+        if (File.Exists(path))
         {
-            context.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, 224, 64));
-            var path = PreviewPath(skin, file);
-            if (File.Exists(path))
+            var image = LoadPreviewImage(path, true);
+            var width = 24 * image.Width / image.Height;
+            var step = width * .6;
+            for (var x = 36d; x + width / 2 <= 220; x += step)
             {
-                var image = LoadPreviewImage(path, true);
-                var width = 24 * image.Width / image.Height;
-                var step = width * .6;
-                for (var x = 36d; x + width / 2 <= 220; x += step)
-                {
-                    context.PushTransform(new RotateTransform(180, x, 32));
-                    context.DrawImage(image, new Rect(x - width / 2, 20, width, 24));
-                    context.Pop();
-                }
-            }
-            if (head)
-            {
-                context.DrawDrawing(StarDrawing(GetSkinGroup("star", "dx"), pinkStar ? "star_pink.png" : "star.png", 26));
+                var arrow = new DrawingGroup { Transform = new RotateTransform(180, x, 32) };
+                arrow.Children.Add(new ImageDrawing { ImageSource = image, Rect = new Rect(x - width / 2, 20, width, 24) });
+                drawing.Children.Add(arrow);
             }
         }
+        if (head)
+            drawing.Children.Add(StarDrawing(GetSkinGroup("star", "dx"), pinkStar ? "star_pink.png" : "star.png", 26));
         var result = new DrawingImage(drawing);
         if (!head) result.Freeze();
         return result;
@@ -59,9 +54,9 @@ public partial class EditorSettingPanel
                 var capHeight = capPixels * width / source.PixelWidth;
                 var top = 32 - length / 2;
                 void Slice(int y, int pixels, double destinationY, double height) =>
-                    drawing.Children.Add(new ImageDrawing(new CroppedBitmap(source,
+                    drawing.Children.Add(new ImageDrawing { ImageSource = new CroppedBitmap(source,
                         new Int32Rect(0, y, source.PixelWidth, pixels)),
-                        new Rect(centerX - width / 2, destinationY, width, height)));
+                        Rect = new Rect(centerX - width / 2, destinationY, width, height) });
                 Slice(0, capPixels, top, capHeight);
                 Slice(capPixels, source.PixelHeight - 2 * capPixels, top + capHeight, length - 2 * capHeight);
                 Slice(source.PixelHeight - capPixels, capPixels, top + length - capHeight, capHeight);
@@ -70,16 +65,20 @@ public partial class EditorSettingPanel
             {
                 var scale = PreviewStarSize / Math.Max(source.Width, source.Height);
                 var width = source.Width * scale; var height = source.Height * scale;
-                drawing.Children.Add(new ImageDrawing(source, new Rect(centerX - width / 2, 32 - height / 2, width, height)));
+                drawing.Children.Add(new ImageDrawing { ImageSource = source, Rect = new Rect(centerX - width / 2, 32 - height / 2, width, height) });
             }
         }
         return drawing;
     }
 
+    // Every sample keeps the size of the picker, whatever the skin draws.
+    private static GeometryDrawing EmptySample() => new()
+        { Brush = Brushes.Transparent, Geometry = new RectangleGeometry(new Rect(0, 0, 224, 64)) };
+
     private DrawingImage StarSample(string skin, string file, bool horizontal = false)
     {
         var drawing = new DrawingGroup();
-        drawing.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, 224, 64))));
+        drawing.Children.Add(EmptySample());
         drawing.Children.Add(StarDrawing(skin, file, 112, horizontal));
         return new DrawingImage(drawing);
     }
@@ -146,6 +145,9 @@ public partial class EditorSettingPanel
             var translate = new TranslateTransform();
             var rotate = new RotateTransform(0, PreviewStarSize / 2, PreviewStarSize / 2);
             image.RenderTransform = new TransformGroup { Children = { rotate, translate } };
+#if MACOS
+            image.RenderTransformOrigin = RelativePoint.TopLeft; // The default in WPF; Avalonia starts from the centre.
+#endif
             var erase = new RectAnimationUsingKeyFrames { Duration = move.Duration, RepeatBehavior = RepeatBehavior.Forever };
             erase.KeyFrames.Add(new DiscreteRectKeyFrame(new Rect(0, 0, 224, 64), KeyTime.FromTimeSpan(TimeSpan.Zero)));
             erase.KeyFrames.Add(new LinearRectKeyFrame(new Rect(0, 0, 224, 64), KeyTime.FromTimeSpan(TimeSpan.FromSeconds(1.2))));
@@ -156,12 +158,13 @@ public partial class EditorSettingPanel
             appear.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(delay + .18))));
             appear.KeyFrames.Add(new DiscreteDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(2.8))));
             appear.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(3))));
-            lane.IsVisibleChanged += (_, _) =>
+            lane.IsVisibleChanged += (_, e) =>
             {
-                lane.BeginAnimation(OpacityProperty, lane.IsVisible ? appear : null);
-                translate.BeginAnimation(TranslateTransform.XProperty, lane.IsVisible ? move : null);
-                clip.BeginAnimation(RectangleGeometry.RectProperty, lane.IsVisible ? erase : null);
-                rotate.BeginAnimation(RotateTransform.AngleProperty, lane.IsVisible
+                var shown = (bool)e.NewValue!;
+                lane.BeginAnimation(OpacityProperty, shown ? appear : null);
+                translate.BeginAnimation(TranslateTransform.XProperty, shown ? move : null);
+                clip.BeginAnimation(RectangleGeometry.RectProperty, shown ? erase : null);
+                rotate.BeginAnimation(RotateTransform.AngleProperty, shown
                     ? new DoubleAnimation(0, -360, TimeSpan.FromSeconds(2)) { RepeatBehavior = RepeatBehavior.Forever }
                     : null);
             };

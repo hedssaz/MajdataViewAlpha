@@ -224,7 +224,8 @@ internal static partial class SimaiProcess
         for (var i = 0; i < fumens.Length; i++)
             if (fumens[i] != null && fumens[i] != "")
                 maidata.Add("&inote_" + (i + 1) + "=" + fumens[i].Trim());
-        return string.Join(Environment.NewLine, maidata) + Environment.NewLine;
+        // Rooms compare whole texts, so every platform must write the same line ending.
+        return string.Join("\r\n", maidata) + "\r\n";
     }
 
     private static string GetValue(string varline)

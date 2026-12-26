@@ -1,5 +1,8 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using Color = System.Drawing.Color;
+using DashStyle = System.Drawing.Drawing2D.DashStyle;
+using Pen = System.Drawing.Pen;
 
 namespace MajdataEdit;
 

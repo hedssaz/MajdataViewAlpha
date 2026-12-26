@@ -4,6 +4,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Threading;
 using MajdataCore;
@@ -41,7 +42,7 @@ public sealed class SessionManagerWindow : Window
                 var content = new StackPanel();
                 var swatch = new SolidColorBrush((Color)ColorConverter.ConvertFromString(s.ColorHex));
                 var label = SessionTheme.Text($"{s.Label}   ·   {(s.IsAlive ? "运行中" : "启动中")}", size: 16);
-                label.Foreground = swatch; label.FontWeight = FontWeights.SemiBold; content.Children.Add(label);
+                label.SetBinding(TextBlock.ForegroundProperty, new Binding { Source = swatch }); label.FontWeight = FontWeights.SemiBold; content.Children.Add(label);
                 var ports = SessionTheme.Text("Edit + View", true);
                 ports.ToolTip = $"View {s.ViewPort} · Edit {s.EditPort} · Pet {s.PetPort}";
                 ports.Margin = new Thickness(0, 5, 0, 14); content.Children.Add(ports);
@@ -51,8 +52,13 @@ public sealed class SessionManagerWindow : Window
                 AddButton(line, "关闭组合…", () =>
                 {
                     using var editor = s.GetProcess(false);
+#if MACOS
+                    if (editor != null) MajdataMac.RunningApp.Quit(editor.Id);
+                    else System.IO.File.WriteAllText(System.IO.Path.Combine(s.DirectoryPath, "view-close"), "");
+#else
                     if (editor != null) editor.CloseMainWindow(); // Edit owns the save/cancel/close-View prompts.
                     else { using var view = s.GetProcess(true); view?.CloseMainWindow(); }
+#endif
                 });
                 content.Children.Add(line);
                 rows.Children.Add(SessionTheme.Card(content));
@@ -80,9 +86,15 @@ public sealed class SessionManagerWindow : Window
     private static void Focus(AlphaSession s, bool view)
     {
         using var process = s.GetProcess(view);
+#if MACOS
+        if (process == null || !MajdataMac.RunningApp.Activate(process.Id)) throw new InvalidOperationException("这个窗口尚未就绪或已关闭。");
+        if (view) System.IO.File.WriteAllText(System.IO.Path.Combine(s.DirectoryPath, "view-activate"), "");
+    }
+#else
         if (process == null || process.MainWindowHandle == IntPtr.Zero) throw new InvalidOperationException("这个窗口尚未就绪或已关闭。");
         ShowWindow(process.MainWindowHandle, 9); SetForegroundWindow(process.MainWindowHandle);
     }
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr handle);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr handle, int command);
+#endif
 }

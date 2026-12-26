@@ -1,0 +1,407 @@
+<wpf:Window
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:wpf="clr-namespace:System.Windows"
+    xmlns:avalonEdit="clr-namespace:ICSharpCode.AvalonEdit"
+    xmlns:lex="http://wpflocalizeextension.codeplex.com"
+    xmlns:local="clr-namespace:MajdataEdit"
+    x:Name="TheWindow" x:Class="MajdataEdit.MainWindow"
+    Title="MajdataEdit" WindowHeight="550" WindowWidth="784" WindowMinWidth="584"
+    WindowMinHeight="478"
+    FontFamily="{DynamicResource UiFontFamily}" FontSize="13"
+    WindowStartupLocation="CenterScreen">
+
+    <Grid x:Name="EditorRoot" Background="{DynamicResource WindowBackground}" Margin="0" DragDrop.AllowDrop="True">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="0*"/>
+            <RowDefinition Height="501*"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="3*" />
+            <ColumnDefinition Width="358*"/>
+            <ColumnDefinition Width="360*" />
+        </Grid.ColumnDefinitions>
+        <TextBlock x:Name="InstanceBadge" Grid.Row="1" Grid.ColumnSpan="3" ZIndex="100"
+                   HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,30,18,0"
+                   FontWeight="Bold" FontSize="12" IsVisible="False" IsHitTestVisible="False" />
+
+        <!-- Main-window decoration using the official-site animation style, populated by EditorDecorationBg from settings.
+             Placed first to stay behind all content and excluded from hit testing. -->
+        <Border x:Name="DecorationBgHost" Grid.Row="0" Grid.RowSpan="3" Grid.Column="0" Grid.ColumnSpan="3"
+                IsHitTestVisible="False" ClipToBounds="True" IsVisible="False" />
+
+        <StackPanel x:Name="DiagnosticsSummary" Grid.Column="1" Grid.Row="1" Margin="2,202,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <StackPanel.Styles>
+                <Style Selector="Label">
+                    <Setter Property="Height" Value="25" />
+                    <Setter Property="VerticalAlignment" Value="Top" />
+                    <Setter Property="HorizontalContentAlignment" Value="Left" />
+                    <Setter Property="MinWidth" Value="28" />
+                </Style>
+            </StackPanel.Styles>
+            <StackPanel x:Name="SyntaxErrorRow" Orientation="Horizontal" Height="30" Background="Transparent" Cursor="Hand">
+                <Label x:Name="ErrCount_Label" Content="语法错误" Foreground="{DynamicResource ButtonForeground}" Width="66" Padding="5" />
+                <Label x:Name="ErrCount" Content="0" Foreground="{DynamicResource ButtonForeground}" Padding="5" />
+            </StackPanel>
+            <StackPanel x:Name="StaticMuriRow" Orientation="Horizontal" Height="30" Background="Transparent" Cursor="Hand">
+                <Label Content="静态无理" Foreground="{DynamicResource ButtonForeground}" Width="66" Padding="5" />
+                <Label x:Name="StaticMuriCount" Content="0" Foreground="{DynamicResource ButtonForeground}" Padding="5" />
+            </StackPanel>
+            <StackPanel x:Name="DynamicMuriRow" Orientation="Horizontal" Height="30" Background="Transparent" Cursor="Hand">
+                <Label Content="动态无理" Foreground="{DynamicResource ButtonForeground}" Width="66" Padding="5" />
+                <Label x:Name="DynamicMuriCount" Content="0" Foreground="{DynamicResource ButtonForeground}" Padding="5" />
+            </StackPanel>
+        </StackPanel>
+        <Image x:Name="MusicWave" Height="80" VerticalAlignment="Bottom" Stretch="Fill"
+               ClipToBounds="True"
+               HorizontalAlignment="Stretch"
+               Grid.ColumnSpan="3" SizeChanged="MusicWave_SizeChanged" Grid.RowSpan="2" Grid.Row="1" />
+        <!-- The waveform viewport is symmetric around the current time, so the
+             playhead belongs at the exact centre of MusicWave. Sharing the same
+             grid cells and centring by layout keeps it there through a resize
+             without any per-frame position compensation. -->
+        <Line IsVisible="False" x:Name="MusicWaveCursor" StrokeThickness="3" StartPoint="0,15" EndPoint="0,62" Height="80" VerticalAlignment="Bottom" Stroke="Red"
+              HorizontalAlignment="Center" Width="1" Grid.ColumnSpan="3" Grid.RowSpan="2" Grid.Row="1" />
+
+        <Menu x:Name="MainMenu" Height="24" Margin="0" Padding="0,0,60,0" VerticalAlignment="Top" Background="{DynamicResource WindowBackground}"
+              ZIndex="50"
+              Foreground="{DynamicResource ButtonForeground}" Grid.ColumnSpan="3" Grid.RowSpan="2">
+            <MenuItem Header="{lex:Loc Files}" Foreground="{DynamicResource ButtonForeground}">
+                <MenuItem x:Name="Menu_New" Header="{lex:Loc New}">
+                    <MenuItem Header="从音频新建谱面" Click="Menu_New_Click" />
+                    <MenuItem Header="从视频新建谱面" Click="Menu_NewVideo_Click" />
+                </MenuItem>
+                <MenuItem x:Name="Menu_Open" Header="{lex:Loc Open}" Click="Menu_Open_Click" />
+                <MenuItem x:Name="Menu_Save" Header="{lex:Loc Save}" Click="Menu_Save_Click" />
+                <MenuItem Header="{lex:Loc SaveAs}" Click="Menu_SaveAs_Click"
+                          IsEnabled="{Binding IsEnabled, ElementName=Menu_Save}" />
+                <MenuItem Header="导出" IsEnabled="{Binding IsEnabled, ElementName=Menu_Save}">
+                    <MenuItem x:Name="Menu_ExportRender" Header="视频…" Click="Menu_ExportRender_Click"
+                              IsEnabled="False" />
+                    <MenuItem Header="GIF…" Click="Menu_ExportGif_Click"
+                              IsEnabled="{Binding IsEnabled, ElementName=Menu_ExportRender}" />
+                    <Separator />
+                    <MenuItem Header="压缩包" Click="ExportChartPackage_Click" />
+                    <MenuItem x:Name="Menu_ExportNoAlpha" Header="无特效谱" Click="Menu_ExportNoAlpha_Click"
+                              IsEnabled="False" />
+                </MenuItem>
+                <Separator />
+                <MenuItem x:Name="Menu_AutosaveRecover" Header="{lex:Loc AutosaveRecoverWindowTitle}"
+                          Click="Menu_AutosaveRecover_Click" />
+
+            </MenuItem>
+            <MenuItem x:Name="MenuEdit" Header="{lex:Loc Edit}" IsEnabled="False"
+                      Foreground="{DynamicResource ButtonForeground}">
+                <MenuItem Header="{lex:Loc MapInfo}" Click="MenuItem_InfomationEdit_Click" />
+                <Separator />
+                <MenuItem Header="{lex:Loc FindAndReplace}" Click="MenuFind_Click" />
+                <Separator />
+                <MenuItem Header="{lex:Loc RemapViewer}" Click="Menu_ResetViewWindow" />
+            </MenuItem>
+            <MenuItem Header="{lex:Loc Setting}" Foreground="{DynamicResource ButtonForeground}">
+                <MenuItem x:Name="VolumnSetting" Header="{lex:Loc Volume}" Click="MenuItem_SoundSetting_Click"
+                          IsEnabled="False" />
+                <Separator />
+                <MenuItem Header="Edit 设置" Click="MenuItem_EditorSetting_Click" />
+                <MenuItem Header="View 设置" Click="MenuItem_ViewSetting_Click" />
+                <MenuItem Header="快捷键设置" Click="ShortcutSettings_Click" />
+            </MenuItem>
+            <MenuItem x:Name="ToolsMenu" Header="{lex:Loc Tools}" Foreground="{DynamicResource ButtonForeground}">
+                <MenuItem Header="{lex:Loc BPMtap}" Click="BPMtap_MenuItem_Click" />
+                <MenuItem Header="语法帮助" Click="AlphaSyntaxHelp_MenuItem_Click" />
+                <MenuItem Header="调色盘" Click="ColorPalette_MenuItem_Click" />
+                <MenuItem Header="音符监控" Click="NoteMonitor_MenuItem_Click" />
+                <MenuItem x:Name="MenuMuriCheck" Header="{lex:Loc MapMuriDetc}" Click="MuriCheck_Click_1"
+                          IsEnabled="False" />
+                <MenuItem x:Name="SyntaxCheckButton" Header="{lex:Loc SyntaxDisplay}" Click="SyntaxCheckButton_Click"
+                          IsEnabled="False" />
+                <Separator />
+                <MenuItem Header="{lex:Loc MirrorSelection}">
+                    <MenuItem Header="{lex:Loc MirrorLR}" Click="MirrorLeftRight_MenuItem_Click" />
+                    <MenuItem Header="{lex:Loc MirrorUD}" Click="MirrorUpDown_MenuItem_Click" />
+                    <MenuItem Header="{lex:Loc Mirror180}" Click="Mirror180_MenuItem_Click" />
+                    <MenuItem Header="{lex:Loc Mirror45}" Click="Mirror45_MenuItem_Click" />
+                    <MenuItem Header="{lex:Loc MirrorCcw45}" Click="MirrorCcw45_MenuItem_Click" />
+                </MenuItem>
+                <MenuItem Header="时长刷">
+                    <MenuItem Header="8:1" Tag="8:1" Click="DurationBrush_Click" />
+                    <MenuItem Header="2:1" Tag="2:1" Click="DurationBrush_Click" />
+                    <MenuItem Header="1:1" Tag="1:1" Click="DurationBrush_Click" />
+                    <MenuItem Header="4:1" Tag="4:1" Click="DurationBrush_Click" />
+                    <MenuItem Header="16:1" Tag="16:1" Click="DurationBrush_Click" />
+                    <Separator />
+                    <MenuItem Header="最大" Tag="max" Click="DurationBrush_Click" />
+                    <MenuItem Header="最小" Tag="min" Click="DurationBrush_Click" />
+                </MenuItem>
+                <MenuItem Header="格式刷">
+                    <MenuItem Header="一键保护套" Tag="x" Click="ModifierBrush_Click" />
+                    <MenuItem Header="一键绝赞" Tag="b" Click="ModifierBrush_Click" />
+                    <MenuItem Header="一键地雷" Tag="m" Click="ModifierBrush_Click" />
+                    <MenuItem Header="一键噪域" Tag="X" Click="ModifierBrush_Click" />
+                    <Separator />
+                    <MenuItem Header="{lex:Loc HighestDivision}" Click="FormatBrushAuto_MenuItem_Click" /><Separator />
+                    <MenuItem Header="{lex:Loc Division8}" Click="FormatBrush8_MenuItem_Click" />
+                    <MenuItem Header="{lex:Loc Division12}" Click="FormatBrush12_MenuItem_Click" />
+                    <MenuItem Header="{lex:Loc Division16}" Click="FormatBrush16_MenuItem_Click" />
+                    <MenuItem Header="{lex:Loc Division24}" Click="FormatBrush24_MenuItem_Click" />
+                    <MenuItem Header="{lex:Loc Division32}" Click="FormatBrush32_MenuItem_Click" />
+                    <MenuItem Header="{lex:Loc Division384}" Click="FormatBrush384_MenuItem_Click" />
+                    <Separator /><MenuItem Header="{lex:Loc AutoOrganize16}" Click="AutoOrganize16_MenuItem_Click" />
+                </MenuItem>
+                <Separator />
+                <MenuItem x:Name="MergeNoteStreamsToolsMenuItem" Header="{lex:Loc MergeNoteStreams}" IsEnabled="False"
+                          Click="MergeNoteStreams_MenuItem_Click" />
+                <MenuItem Header="{lex:Loc MuriCheckExternal}" Click="MuriCheck_MenuItem_Click" />
+            </MenuItem>
+            <MenuItem Header="联机" Foreground="{DynamicResource ButtonForeground}">
+                <MenuItem Header="多窗口">
+                    <MenuItem Header="新建独立 Edit + View" Click="NewIndependentPair_Click" />
+                <MenuItem Header="Edit + View 实例列表" Click="InstanceList_Click" />
+                <MenuItem Header="多窗口控制台…" Click="MultiControl_Click" />
+                </MenuItem>
+                <Separator /><MenuItem Header="联机写谱" Click="ChartRoom_Click" />
+            </MenuItem>
+            <MenuItem Header="谱面列表" Click="ChartList_Click" />
+            <MenuItem Header="检查更新" Click="CheckUpdates_Click" />
+            <MenuItem Header="Majnet" Click="MenuItem_Majnet_Click" />
+        </Menu>
+        <Button x:Name="SidebarExpandButton" Width="30" Height="24" Margin="0,0,30,0" HorizontalAlignment="Right" VerticalAlignment="Top"
+                IsVisible="False"
+                Grid.ColumnSpan="3" Grid.RowSpan="2" ZIndex="52" Click="SidebarExpand_Click"
+                ToolTip.Tip="侧边栏占满编辑器" AutomationProperties.Name="放大或还原侧边栏"
+                Background="Transparent" Foreground="{DynamicResource ButtonForeground}"
+                FocusAdorner="{StaticResource NoFocusAdorner}" BorderThickness="0" Padding="6,4" Theme="{DynamicResource SidebarButton}">
+            <Viewbox Width="16" Height="16"><Canvas Width="24" Height="24">
+                <Path x:Name="SidebarExpandIcon" Stroke="{Binding Foreground, ElementName=SidebarExpandButton}" StrokeThickness="1.6" StrokeLineCap="Round"
+                      Data="M15,3 L21,3 L21,9 M21,3 L14,10 M9,21 L3,21 L3,15 M3,21 L10,14" />
+            </Canvas></Viewbox>
+        </Button>
+        <Button x:Name="SidebarToggleButton" Width="30" Height="24" HorizontalAlignment="Right" VerticalAlignment="Top"
+                Grid.ColumnSpan="3" Grid.RowSpan="2" ZIndex="51" Click="SidebarToggle_Click"
+                ToolTip.Tip="显示／隐藏工具侧栏（Ctrl+Alt+B）" AutomationProperties.Name="显示或隐藏工具侧栏"
+                Background="Transparent" Foreground="{DynamicResource ButtonForeground}"
+                FocusAdorner="{StaticResource NoFocusAdorner}" BorderThickness="0" Padding="6,4" Theme="{DynamicResource SidebarButton}">
+            <Viewbox Width="16" Height="16"><Canvas Width="24" Height="24">
+                <Path Stroke="{Binding Foreground, ElementName=SidebarToggleButton}" StrokeThickness="1.6" StrokeJoin="Round"
+                      Data="M5,3 L19,3 Q21,3 21,5 L21,19 Q21,21 19,21 L5,21 Q3,21 3,19 L3,5 Q3,3 5,3 Z M15,3 L15,21" />
+            </Canvas></Viewbox>
+        </Button>
+
+        <local:MediaTimelineEditor x:Name="MediaTimelinePanel"
+                                   Grid.Row="1" Grid.RowSpan="2" Grid.ColumnSpan="3"
+                                   Margin="6,24,6,86" ZIndex="30"
+                                   IsVisible="False" />
+        <Image IsVisible="False" x:Name="FFTImage" HorizontalAlignment="Right" Margin="0,0,14,91" Width="254" Height="255"
+               VerticalAlignment="Bottom" RenderTransformOrigin="50%,50%" Grid.Column="2" Grid.Row="1">
+            <Image.RenderTransform>
+                <TransformGroup>
+                    <ScaleTransform />
+                    <SkewTransform />
+                    <RotateTransform Angle="-90" />
+                    <TranslateTransform />
+                </TransformGroup>
+            </Image.RenderTransform>
+        </Image>
+        <CheckBox x:Name="FollowPlayCheck" Content="{lex:Loc TextFollow}" HorizontalAlignment="Left" Height="21"
+                  Margin="6,0,0,128" VerticalAlignment="Bottom" Width="120"
+                  Foreground="{DynamicResource ButtonForeground}" HorizontalContentAlignment="Left"
+                  Click="FollowPlayCheck_Click" Background="{DynamicResource ButtonsBackground}"
+                  Theme="{DynamicResource DarkCheck}" Grid.Row="1" Grid.Column="1" />
+        <CheckBox x:Name="VisualChartEditorCheck" Content="{lex:Loc EnableVisualChartEditor}"
+                  HorizontalAlignment="Left" Height="21" Margin="6,0,0,174"
+                  VerticalAlignment="Bottom" Width="120"
+                  Foreground="{DynamicResource ButtonForeground}" HorizontalContentAlignment="Left"
+                  Click="VisualChartEditorCheck_Click" Background="{DynamicResource ButtonsBackground}"
+                  Theme="{DynamicResource DarkCheck}" Grid.Row="1" Grid.Column="1" />
+        <CheckBox x:Name="DragPreviewCheck" Content="拖动预览" IsChecked="True"
+                  HorizontalAlignment="Left" Height="21" Margin="6,0,0,151" VerticalAlignment="Bottom" Width="100"
+                  Foreground="{DynamicResource ButtonForeground}" Background="{DynamicResource ButtonsBackground}"
+                  Click="DragPreviewCheck_Click" Theme="{DynamicResource DarkCheck}" Grid.Row="1" Grid.Column="1" />
+        <CheckBox x:Name="WordWrapCheck" Content="自动换行" Click="WordWrapCheck_Click"
+                  Foreground="{DynamicResource ButtonForeground}" Theme="{DynamicResource DarkCheck}" />
+        <CheckBox x:Name="PausedJudgeAreasCheck" Content="暂停判定区" IsChecked="True" Click="PausedJudgeAreasCheck_Click"
+                  Foreground="{DynamicResource ButtonForeground}" Theme="{DynamicResource DarkCheck}" />
+        <avalonEdit:TextEditor x:Name="FumenContent"
+                     Padding="1,0,1,0" FontFamily="Cascadia Mono, JetBrains Mono, Cascadia Code, Consolas, Menlo" FontWeight="Normal"
+                     Foreground="{DynamicResource ButtonForeground}" TextChanged="FumenContent_TextChanged"
+                     Margin="102,29,7.5,90" HorizontalScrollBarVisibility="Auto"
+                     VerticalScrollBarVisibility="Visible"
+                     Grid.ColumnSpan="2"
+                     InputMethod.IsInputMethodEnabled="True"
+                     ShowLineNumbers="True"
+                     WordWrap="False"
+                     Background="{DynamicResource EditorBackground}" Grid.Row="1" Grid.Column="1">
+            <avalonEdit:TextEditor.ContextMenu>
+                <ContextMenu x:Name="FumenContextMenu" Theme="{StaticResource AlphaContextMenu}">
+                    <MenuItem Header="{lex:Loc CreateMeasure44}">
+                        <MenuItem Header="{lex:Loc MeasureCount1}" Tag="4/4|1" Click="InsertMeasureTemplate_MenuItem_Click" />
+                        <MenuItem Header="{lex:Loc MeasureCount2}" Tag="4/4|2" Click="InsertMeasureTemplate_MenuItem_Click" />
+                        <MenuItem Header="{lex:Loc MeasureCount3}" Tag="4/4|3" Click="InsertMeasureTemplate_MenuItem_Click" />
+                        <MenuItem Header="{lex:Loc MeasureCount4}" Tag="4/4|4" Click="InsertMeasureTemplate_MenuItem_Click" />
+                    </MenuItem>
+                    <MenuItem Header="{lex:Loc CreateMeasure34}">
+                        <MenuItem Header="{lex:Loc MeasureCount1}" Tag="3/4|1" Click="InsertMeasureTemplate_MenuItem_Click" />
+                        <MenuItem Header="{lex:Loc MeasureCount2}" Tag="3/4|2" Click="InsertMeasureTemplate_MenuItem_Click" />
+                        <MenuItem Header="{lex:Loc MeasureCount3}" Tag="3/4|3" Click="InsertMeasureTemplate_MenuItem_Click" />
+                        <MenuItem Header="{lex:Loc MeasureCount4}" Tag="3/4|4" Click="InsertMeasureTemplate_MenuItem_Click" />
+                    </MenuItem>
+                    <Separator />
+                    <MenuItem Header="{lex:Loc MirrorSelection}">
+                        <MenuItem Header="{lex:Loc MirrorLR}" Click="MirrorLeftRight_MenuItem_Click" />
+                        <MenuItem Header="{lex:Loc MirrorUD}" Click="MirrorUpDown_MenuItem_Click" />
+                        <MenuItem Header="{lex:Loc Mirror180}" Click="Mirror180_MenuItem_Click" />
+                        <MenuItem Header="{lex:Loc Mirror45}" Click="Mirror45_MenuItem_Click" />
+                        <MenuItem Header="{lex:Loc MirrorCcw45}" Click="MirrorCcw45_MenuItem_Click" />
+                    </MenuItem>
+                    <MenuItem Header="时长刷">
+                        <MenuItem Header="8:1" Tag="8:1" Click="DurationBrush_Click" />
+                        <MenuItem Header="2:1" Tag="2:1" Click="DurationBrush_Click" />
+                        <MenuItem Header="1:1" Tag="1:1" Click="DurationBrush_Click" />
+                        <MenuItem Header="4:1" Tag="4:1" Click="DurationBrush_Click" />
+                        <MenuItem Header="16:1" Tag="16:1" Click="DurationBrush_Click" />
+                        <Separator />
+                        <MenuItem Header="最大" Tag="max" Click="DurationBrush_Click" />
+                        <MenuItem Header="最小" Tag="min" Click="DurationBrush_Click" />
+                    </MenuItem>
+                    <MenuItem Header="格式刷">
+                        <MenuItem Header="一键保护套" Tag="x" Click="ModifierBrush_Click" />
+                        <MenuItem Header="一键绝赞" Tag="b" Click="ModifierBrush_Click" />
+                        <MenuItem Header="一键地雷" Tag="m" Click="ModifierBrush_Click" />
+                        <MenuItem Header="一键噪域" Tag="X" Click="ModifierBrush_Click" />
+                        <Separator />
+                        <MenuItem Header="{lex:Loc HighestDivision}" Click="FormatBrushAuto_MenuItem_Click" /><Separator />
+                        <MenuItem Header="{lex:Loc Division8}" Click="FormatBrush8_MenuItem_Click" />
+                        <MenuItem Header="{lex:Loc Division12}" Click="FormatBrush12_MenuItem_Click" />
+                        <MenuItem Header="{lex:Loc Division16}" Click="FormatBrush16_MenuItem_Click" />
+                        <MenuItem Header="{lex:Loc Division24}" Click="FormatBrush24_MenuItem_Click" />
+                        <MenuItem Header="{lex:Loc Division32}" Click="FormatBrush32_MenuItem_Click" />
+                        <MenuItem Header="{lex:Loc Division384}" Click="FormatBrush384_MenuItem_Click" />
+                    </MenuItem>
+                    <MenuItem x:Name="MergeNoteStreamsMenuItem"
+                              Header="{lex:Loc MergeNoteStreams}"
+                              IsEnabled="False"
+                              Click="MergeNoteStreams_MenuItem_Click" />
+                </ContextMenu>
+            </avalonEdit:TextEditor.ContextMenu>
+        </avalonEdit:TextEditor>
+        <Label x:Name="TimeLabel" Content="0:00" HorizontalAlignment="Left" Height="64" Margin="0,16,0,0"
+               VerticalAlignment="Top" Width="105" Foreground="{DynamicResource ButtonForeground}" FontFamily="Bahnschrift Light, DIN Alternate" FontSize="50"
+               VerticalContentAlignment="Center" HorizontalContentAlignment="Center" Grid.Row="1" Grid.ColumnSpan="2" />
+        <ComboBox x:Name="LevelSelector" Margin="7,116,0,0" SelectionChanged="ComboBox_SelectionChanged"
+                  HorizontalAlignment="Left" Width="87" Height="21" VerticalAlignment="Top"
+                  Background="Transparent" Foreground="{DynamicResource ButtonForeground}"
+                  Theme="{DynamicResource DarkComboBox}" Grid.Row="1" Grid.Column="1">
+            <ComboBoxItem Content="EASY" />
+            <ComboBoxItem Content="BASIC" />
+            <ComboBoxItem Content="ADVANCED" />
+            <ComboBoxItem Content="EXPERT" />
+            <ComboBoxItem Content="MASTER" />
+            <ComboBoxItem Content="Re:MASTER" />
+            <ComboBoxItem Content="ORIGINAL" />
+        </ComboBox>
+        <Border x:Name="UnsavedDifficultyFrame"
+                Margin="7,116,0,0"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Width="87"
+                Height="21"
+                CornerRadius="3"
+                BorderThickness="1,1,2,2"
+                BorderBrush="{DynamicResource HelperForeground}"
+                Background="#26000000"
+                IsHitTestVisible="False"
+                IsVisible="False" />
+        <Button x:Name="WaveViewZoomIn" Content="+" HorizontalAlignment="Left" Height="24" Margin="7,0,0,40"
+                VerticalAlignment="Bottom" Width="24" Click="WaveViewZoomIn_Click"
+                Background="Transparent" Foreground="{DynamicResource ButtonForeground}"
+                Theme="{DynamicResource DarkButton}" Grid.Row="1" Grid.Column="1" />
+        <Button x:Name="WaveViewZoomOut" Content="-" HorizontalAlignment="Left" Height="24" Margin="7,0,0,9"
+                VerticalAlignment="Bottom" Width="24" Click="WaveViewZoomOut_Click"
+                Background="Transparent" Foreground="{DynamicResource ButtonForeground}"
+                Theme="{DynamicResource DarkButton}" Grid.Row="1" Grid.Column="1" />
+        <Button x:Name="MediaTimelineButton" Content="剪辑" HorizontalAlignment="Left" Height="24" Margin="36,0,0,9"
+                VerticalAlignment="Bottom" Width="57" Click="MediaTimeline_MenuItem_Click"
+                Background="Transparent" Foreground="{DynamicResource ButtonForeground}"
+                Theme="{DynamicResource DarkButton}" Grid.Row="1" Grid.Column="1" />
+        <Button x:Name="TimelineStopButton" Content="◼" HorizontalAlignment="Left" Height="24"
+                Margin="36,0,0,40" VerticalAlignment="Bottom" Width="27"
+                Click="StopButton_Click" IsVisible="False"
+                Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                Background="Transparent" Foreground="{DynamicResource ButtonForeground}"
+                Theme="{DynamicResource DarkButton}" Grid.Row="1" Grid.Column="1" ZIndex="40" />
+        <Button x:Name="TimelinePlayAndPauseButton" Content="▶" HorizontalAlignment="Left" Height="24"
+                Margin="66,0,0,40" VerticalAlignment="Bottom" Width="27"
+                Click="PlayAndPauseButton_Click" IsVisible="False"
+                Padding="1,0,0,0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                Background="Transparent" Foreground="{DynamicResource ButtonForeground}"
+                Theme="{DynamicResource DarkButton}" Grid.Row="1" Grid.Column="1" ZIndex="40" />
+        <Label x:Name="DifficultyLabel" Content="{lex:Loc Difficulty}" HorizontalAlignment="Left" Height="25" Margin="2,142,0,0"
+               VerticalAlignment="Top" Width="45" Foreground="{DynamicResource ButtonForeground}" Grid.Row="1" Grid.Column="1" />
+        <TextBox x:Name="LevelTextBox" HorizontalAlignment="Left" Height="25" Margin="47,142,0,0" TextWrapping="Wrap"
+                 VerticalAlignment="Top" Width="46" VerticalContentAlignment="Center"
+                 TextChanged="LevelTextBox_TextChanged" Background="{DynamicResource ButtonsBackground}"
+                 Foreground="{DynamicResource ButtonForeground}" HorizontalContentAlignment="Center" Grid.Row="1" Grid.Column="1" />
+        <Label x:Name="OffsetLabel" Content="{lex:Loc Offset}" HorizontalAlignment="Left" Height="25" Margin="2,172,0,0"
+               VerticalAlignment="Top" Width="45" Foreground="{DynamicResource ButtonForeground}" Grid.Row="1" Grid.Column="1" />
+        <TextBox x:Name="OffsetTextBox" HorizontalAlignment="Left" Height="25" Margin="47,172,0,0" TextWrapping="Wrap"
+                 VerticalAlignment="Top" Width="46" VerticalContentAlignment="Center"
+                 Background="{DynamicResource ButtonsBackground}" Foreground="{DynamicResource ButtonForeground}"
+                 HorizontalContentAlignment="Center" TextChanged="OffsetTextBox_TextChanged" Grid.Row="1" Grid.Column="1" />
+        <Button x:Name="PlayAndPauseButton" Content="▶" HorizontalAlignment="Left" Margin="55,0,0,90" Width="38"
+                Click="PlayAndPauseButton_Click" Height="38" VerticalAlignment="Bottom"
+                Background="Transparent" Foreground="{DynamicResource ButtonForeground}"
+                Theme="{DynamicResource DarkButton}" Grid.Row="1" Grid.Column="1" />
+        <Button x:Name="StopButton" Content="◼" HorizontalAlignment="Left" Height="38" Margin="6,0,0,90"
+                VerticalAlignment="Bottom" Width="38" Click="StopButton_Click"
+                Background="Transparent" Foreground="{DynamicResource ButtonForeground}"
+                Theme="{DynamicResource DarkButton}" Grid.Row="1" Grid.Column="1" />
+        <Label x:Name="NoteNowText" Content=".0000" HorizontalAlignment="Left" Margin="0,73,0,0" VerticalAlignment="Top"
+               Foreground="{DynamicResource ButtonForeground}" Width="105" HorizontalContentAlignment="Center" Height="25" Grid.Row="1" Grid.ColumnSpan="2" />
+        <Button x:Name="Op_Button" Content="{lex:Loc RecMode}" Height="30" Margin="6,0,0,165"
+                VerticalAlignment="Bottom" RenderTransformOrigin="110%,25%" Click="Op_Button_Click"
+                HorizontalAlignment="Left" Width="87" Theme="{DynamicResource DarkButton}"
+                Foreground="{DynamicResource ButtonForeground}" Background="{DynamicResource ButtonsBackground}"
+                ToolTip.Tip="{lex:Loc RecordModeDiscrp}" Grid.Row="1" Grid.Column="1" IsVisible="False" />
+        <Label x:Name="ViewerTouchSpeedCaption" Content="{lex:Loc TouchSpeed}" HorizontalAlignment="Left" Height="24"
+               Margin="2,0,0,200" VerticalAlignment="Bottom" Width="80" Foreground="{DynamicResource ButtonForeground}"
+               RenderTransformOrigin="966.7%,-228.4%" ToolTip.Tip="{lex:Loc SpeedSettingTooltip}" Grid.Row="1" Grid.Column="1"
+               IsVisible="False" />
+        <Label x:Name="ViewerTouchSpeed" HorizontalAlignment="Left" Height="24"
+               Margin="62,0,0,200" Content="7.0" VerticalAlignment="Bottom" Width="35"
+               VerticalContentAlignment="Center" Foreground="{DynamicResource ButtonForeground}"
+               HorizontalContentAlignment="Center" ToolTip.Tip="{lex:Loc SpeedSettingTooltip}" Grid.Row="1" Grid.Column="1"
+               IsVisible="False" />
+        <Label x:Name="ViewerSpeedCaption" Content="{lex:Loc Speed}" HorizontalAlignment="Left" Height="24"
+               Margin="2,0,0,226" VerticalAlignment="Bottom" Width="60" Foreground="{DynamicResource ButtonForeground}"
+               RenderTransformOrigin="966.7%,-228.4%" ToolTip.Tip="{lex:Loc SpeedSettingTooltip}" Grid.Row="1" Grid.Column="1"
+               IsVisible="False" />
+        <Label x:Name="ViewerSpeed" HorizontalAlignment="Left" Height="24"
+               Margin="62,0,0,226" Content="7.0" VerticalAlignment="Bottom" Width="35"
+               VerticalContentAlignment="Center" Foreground="{DynamicResource ButtonForeground}"
+               HorizontalContentAlignment="Center" ToolTip.Tip="{lex:Loc SpeedSettingTooltip}" Grid.Row="1" Grid.Column="1"
+               IsVisible="False" />
+        <Grid x:Name="PlbSpdAdjGrid" HorizontalAlignment="Center" Height="76" Margin="0,0,0,16"
+              VerticalAlignment="Bottom" Width="160" IsVisible="False" Grid.Row="1" Grid.ColumnSpan="3" ZIndex="20" IsHitTestVisible="False">
+            <Border Background="{DynamicResource PanelBackground}" BorderBrush="{DynamicResource MenuSeparator}" BorderThickness="1" CornerRadius="6" />
+            <StackPanel VerticalAlignment="Center">
+                <Label Content="{lex:Loc PlayBackSpeed}" Padding="0" FontSize="11" Foreground="{DynamicResource MutedForeground}" HorizontalContentAlignment="Center" />
+                <Label x:Name="PlbSpdLabel" Content="1.00×" Padding="0,3,0,0" Foreground="{DynamicResource ButtonForeground}" FontFamily="{DynamicResource UiFontFamily}" FontSize="22" HorizontalContentAlignment="Center" />
+            </StackPanel>
+        </Grid>
+        <StackPanel x:Name="OverrideModeTipsPopup" Background="{DynamicResource PreviewBackground}" Margin="102,29,0,0" HorizontalAlignment="Left"
+                    VerticalAlignment="Top" Orientation="Horizontal" IsVisible="False" Grid.Row="1" Height="0" Width="0" Grid.Column="1">
+            <Label Content="{lex:Loc OverwriteMode}" Foreground="{DynamicResource ButtonForeground}" />
+            <Label Foreground="{DynamicResource HelperForeground}" Margin="3,0,0,0">
+                <ToolTip.Tip>
+                    <ToolTip>
+                        <StackPanel>
+                            <TextBlock Text="{lex:Loc Key=OverwriteModeTooltip}" />
+                        </StackPanel>
+                    </ToolTip>
+                </ToolTip.Tip>
+                <TextBlock TextDecorations="Underline" FontSize="10" Text="{lex:Loc Key=WhatsThis}" />
+            </Label>
+        </StackPanel>
+        <Rectangle x:Name="Cover" Fill="{DynamicResource WindowBackground}" Margin="0,18,0,0" Stroke="{DynamicResource MenuSeparator}" Grid.ColumnSpan="3" Grid.RowSpan="2" Grid.Row="1" />
+    </Grid>
+</wpf:Window>

@@ -13,6 +13,7 @@ namespace MajdataEdit.Editor;
 
 internal static partial class AlphaCommandHints
 {
+#if !MACOS
     private static Window? curveWindow, distanceWindow;
     private static string curveWindowKey = "";
     private static bool positioningCurves;
@@ -56,6 +57,7 @@ internal static partial class AlphaCommandHints
         if (plots.Length > 1) distanceWindow = Create(plots[1], Localized("位移 · t/T", "Displacement · t/T", "変位 · t/T"));
         PositionCurveWindows(hint);
     }
+#endif
 
     private static FrameworkElement BuildFilterPreview(string name)
     {
@@ -86,6 +88,7 @@ internal static partial class AlphaCommandHints
         return image;
     }
 
+#if !MACOS
     private static void PositionCurveWindows(Window hint)
     {
         if (curveWindow == null || positioningCurves) return;
@@ -118,6 +121,7 @@ internal static partial class AlphaCommandHints
     [StructLayout(LayoutKind.Sequential)] private struct CurveMonitorInfo { public int Size; public CurveRect Monitor, Work; public uint Flags; }
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool GetMonitorInfo(IntPtr monitor, ref CurveMonitorInfo info);
+#endif
 
     private static string GetCurveText(TextDocument document, int start, int caret)
     {

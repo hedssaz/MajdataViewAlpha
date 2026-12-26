@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -70,7 +70,6 @@ public sealed class MultiControlWindow : Window
     private WindowLayout? dragLayout;
     private double scale = 1;
     private CancellationTokenSource? batchStop;
-    private readonly int desktopX = GetSystemMetrics(76), desktopY = GetSystemMetrics(77), desktopW = GetSystemMetrics(78), desktopH = GetSystemMetrics(79);
     public MultiControlWindow()
     {
         Title = "多窗口控制台"; MinWidth = 760; MinHeight = 560;
@@ -84,7 +83,8 @@ public sealed class MultiControlWindow : Window
         unifiedPlay.Padding = new Thickness(0);
         unifiedPlay.HorizontalContentAlignment = HorizontalAlignment.Center;
         unifiedPlay.VerticalContentAlignment = VerticalAlignment.Center;
-        unifiedPlay.Background = Brushes.Transparent;
+        // A binding also replaces the theme reference on macOS, where that would return with a plain value.
+        unifiedPlay.SetBinding(Control.BackgroundProperty, new Binding { Source = Brushes.Transparent });
         unifiedPlay.SetResourceReference(Control.TemplateProperty, "DarkButton");
         SetPlayIcon(false);
         unifiedPlay.Margin = new Thickness(0, 0, 4, 6);
@@ -93,7 +93,7 @@ public sealed class MultiControlWindow : Window
         var stopButton = SessionTheme.Button("◼");
         stopButton.Width = stopButton.Height = 34;
         stopButton.Padding = new Thickness(0);
-        stopButton.Background = Brushes.Transparent;
+        stopButton.SetBinding(Control.BackgroundProperty, new Binding { Source = Brushes.Transparent });
         stopButton.SetResourceReference(Control.TemplateProperty, "DarkButton");
         stopButton.HorizontalContentAlignment = HorizontalAlignment.Center;
         stopButton.VerticalContentAlignment = VerticalAlignment.Center;
@@ -523,7 +523,11 @@ public sealed class MultiControlWindow : Window
     }
     private void RevealVideo(string path)
     {
-        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "/select,\"" + path + "\"") { UseShellExecute = true }); }
+        try
+        {
+            if (OperatingSystem.IsMacOS()) System.Diagnostics.Process.Start("/usr/bin/open", new[] { "-R", path });
+            else System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "/select,\"" + path + "\"") { UseShellExecute = true });
+        }
         catch { status.Text += " 请在歌曲目录查看成片。"; }
     }
     private void ReadBox()
@@ -585,5 +589,4 @@ public sealed class MultiControlWindow : Window
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }
     }
-    [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
 }

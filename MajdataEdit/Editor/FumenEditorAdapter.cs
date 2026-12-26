@@ -1,4 +1,5 @@
 using ICSharpCode.AvalonEdit;
+using ICSharpCode.AvalonEdit.Document;
 using System.Windows.Input;
 
 namespace MajdataEdit.Editor;
@@ -8,7 +9,7 @@ internal readonly record struct EditorSelection(int Start, int Length);
 internal sealed class FumenEditorAdapter
 {
     private readonly TextEditor editor;
-    private ICSharpCode.AvalonEdit.Document.ITextSourceVersion? textVersion;
+    private ITextSourceVersion? textVersion;
     private string rawText = "", normalizedText = "";
     private bool hasCrLf;
 
@@ -24,6 +25,10 @@ internal sealed class FumenEditorAdapter
                 Mouse.Captured == editor.TextArea)
                 MoveCaretBelowDocument(e.GetPosition(editor.TextArea.TextView).Y);
         }), true);
+#if MACOS
+        PreeditText.Attach(editor.TextArea);
+        EditorKeys.Attach(editor.TextArea);
+#endif
     }
 
     internal bool MoveCaretBelowDocument(double viewY)

@@ -23,7 +23,7 @@ public partial class MuriCheck : Window
 
     private void ReadMuriCheckSlideTime()
     {
-        var json = File.ReadAllText("./slide_time.json");
+        var json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "slide_time.json"));
         if (MuriSlideTimeTable.TryLoad(json, out var table, out var error))
         {
             slideTimeTable = table;
@@ -61,8 +61,7 @@ public partial class MuriCheck : Window
                 Content = content,
                 Name = "rr" + mcr.CheckResult_Listbox.Items.Count
             };
-            resultRow.AddHandler(PreviewMouseDoubleClickEvent,
-                new MouseButtonEventHandler(mcr.ListBoxItem_PreviewMouseDoubleClick));
+            resultRow.PreviewMouseDoubleClick += mcr.ListBoxItem_PreviewMouseDoubleClick;
             mcr.CheckResult_Listbox.Items.Add(resultRow);
         }
     }

@@ -1,0 +1,53 @@
+<Application x:Class="MajdataEdit.App"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:MajdataEdit"
+             Name="MajdataEdit"
+             RequestedThemeVariant="Dark">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://MajdataEdit/Themes/Controls.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- ThemeManager recolours these in place through Application.Current.Resources[key], which does not search merged dictionaries. -->
+            <SolidColorBrush x:Key="ButtonForeground" Color="#FFE2E5EB" />
+            <SolidColorBrush x:Key="HelperForeground" Color="#FF8DBDEB" />
+            <SolidColorBrush x:Key="WaveBackground" Color="#FF262A31" />
+            <SolidColorBrush x:Key="WaveLabelForeground" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="WaveAccent" Color="#FF838E9F" />
+            <SolidColorBrush x:Key="WindowBackground" Color="#FF23262C" />
+            <SolidColorBrush x:Key="ButtonsBackground" Color="#FF30353D" />
+            <SolidColorBrush x:Key="EditorBackground" Color="#FF202329" />
+            <SolidColorBrush x:Key="PanelBackground" Color="#FF2A2E35" />
+            <SolidColorBrush x:Key="PreviewBackground" Color="#FF30353D" />
+            <SolidColorBrush x:Key="SidebarHeaderBackground" Color="#FF31363E" />
+            <SolidColorBrush x:Key="MutedForeground" Color="#FFA0A9B7" />
+            <SolidColorBrush x:Key="HoverBackground" Color="#FF3A414B" />
+            <SolidColorBrush x:Key="SelectionBackground" Color="#66456A8E" />
+            <SolidColorBrush x:Key="AccentBrush" Color="#FF8DBDEB" />
+            <SolidColorBrush x:Key="ScrollTrack" Color="#FF2A2E35" />
+            <SolidColorBrush x:Key="ScrollThumb" Color="#FF59616E" />
+            <SolidColorBrush x:Key="ScrollThumbHover" Color="#FF788494" />
+            <SolidColorBrush x:Key="MenuSeparator" Color="#FF3D444E" />
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.Styles>
+        <!-- SimpleTheme supplies only window chrome and popup hosts; Themes/Controls.axaml replaces every control the editor shows. -->
+        <SimpleTheme />
+        <StyleInclude Source="avares://AvaloniaEdit/Themes/Simple/AvaloniaEdit.xaml" />
+        <Style Selector=":is(Window)">
+            <Setter Property="Background" Value="{DynamicResource WindowBackground}" />
+            <Setter Property="Foreground" Value="{DynamicResource ButtonForeground}" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="AdornerLayer">
+            <Setter Property="DefaultFocusAdorner">
+                <FocusAdornerTemplate>
+                    <Rectangle Margin="2" Stroke="{DynamicResource ButtonForeground}" StrokeThickness="1" StrokeDashArray="1,2" />
+                </FocusAdornerTemplate>
+            </Setter>
+        </Style>
+    </Application.Styles>
+</Application>

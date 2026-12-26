@@ -1,0 +1,122 @@
+<wpf:Window x:Class="MajdataEdit.ChartLibraryWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:wpf="clr-namespace:System.Windows"
+        xmlns:lex="http://wpflocalizeextension.codeplex.com"
+        WindowWidth="1104"
+        WindowHeight="701"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackground}">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="180" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{lex:Loc RhythmPattern}"
+                       Foreground="{DynamicResource ButtonForeground}"
+                       VerticalAlignment="Center"
+                       Margin="0,0,8,0" />
+            <TextBox x:Name="QueryBox"
+                     Grid.Column="1"
+                     Height="30"
+                     VerticalContentAlignment="Center"
+                     FontFamily="Cascadia Code, Consolas, Menlo"
+                     ToolTip.Tip="{lex:Loc RhythmPatternExample}" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0">
+                <CheckBox x:Name="ExactModeBox" Content="{lex:Loc ExactPosition}" Foreground="{DynamicResource ButtonForeground}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <CheckBox x:Name="FuzzyModeBox" Content="{lex:Loc Fuzzy}" Foreground="{DynamicResource ButtonForeground}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <Button Content="{lex:Loc Search}" Width="86" Click="SearchButton_Click" />
+            </StackPanel>
+        </Grid>
+
+        <DockPanel Grid.Row="1" Margin="0,8,0,0">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                <CheckBox x:Name="Diff2" Content="Basic" Foreground="{DynamicResource ButtonForeground}" IsChecked="True" Margin="0,0,8,0" />
+                <CheckBox x:Name="Diff3" Content="Advanced" Foreground="{DynamicResource ButtonForeground}" IsChecked="True" Margin="0,0,8,0" />
+                <CheckBox x:Name="Diff4" Content="Expert" Foreground="{DynamicResource ButtonForeground}" IsChecked="True" Margin="0,0,8,0" />
+                <CheckBox x:Name="Diff5" Content="Master" Foreground="{DynamicResource ButtonForeground}" IsChecked="True" Margin="0,0,8,0" />
+                <CheckBox x:Name="Diff6" Content="Re:Master" Foreground="{DynamicResource ButtonForeground}" IsChecked="True" Margin="0,0,8,0" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <TextBlock Text="{lex:Loc Sort}" Foreground="{DynamicResource ButtonForeground}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <ComboBox x:Name="SortComboBox" Width="110" SelectedIndex="0">
+                    <ComboBoxItem Content="{lex:Loc Count}" />
+                    <ComboBoxItem Content="{lex:Loc Level}" />
+                    <ComboBoxItem Content="BPM" />
+                    <ComboBoxItem Content="{lex:Loc DensityPerCombo}" />
+                    <ComboBoxItem Content="{lex:Loc StarCount}" />
+                </ComboBox>
+                <CheckBox x:Name="SortDescendingBox" Content="{lex:Loc Descending}" Foreground="{DynamicResource ButtonForeground}" IsChecked="True" VerticalAlignment="Center" Margin="8,0,0,0" />
+            </StackPanel>
+        </DockPanel>
+
+        <Grid Grid.Row="2" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="340" />
+            </Grid.ColumnDefinitions>
+            <TableView x:Name="ResultList"
+                      SelectionChanged="ResultList_SelectionChanged">
+                <TableView.Columns>
+                    <TableViewColumn Header="{lex:Loc Song}" Binding="{Binding Title}" Width="250" />
+                    <TableViewColumn Header="{lex:Loc ArtistLabel}" Binding="{Binding Artist}" Width="170" />
+                    <TableViewColumn Header="{lex:Loc Difficulty}" Binding="{Binding Difficulty}" Width="90" />
+                    <TableViewColumn Header="Lv" Binding="{Binding Level}" Width="60" />
+                    <TableViewColumn Header="{lex:Loc Count}" Binding="{Binding Count}" Width="60" />
+                    <TableViewColumn Header="{lex:Loc Path}" Binding="{Binding File}" Width="480" />
+                </TableView.Columns>
+            </TableView>
+            <ListBox x:Name="MatchList"
+                      Grid.Column="1"
+                      Margin="8,0,0,0"
+                      ItemContainerTheme="{StaticResource FlatListViewItem}"
+                      Background="{DynamicResource ButtonsBackground}"
+                      SelectionChanged="MatchList_SelectionChanged">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Display}"
+                                   Foreground="{DynamicResource ButtonForeground}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Grid>
+
+        <TextBox x:Name="DetailBox"
+                 Grid.Row="3"
+                 Margin="0,10,0,0"
+                 FontFamily="Cascadia Code, Consolas, Menlo"
+                 FontSize="13"
+                 TextWrapping="Wrap"
+                 AcceptsReturn="True"
+                 IsReadOnly="True"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 Background="{DynamicResource ButtonsBackground}"
+                 Foreground="{DynamicResource ButtonForeground}" />
+
+        <DockPanel Grid.Row="4" Margin="0,8,0,0">
+            <StackPanel DockPanel.Dock="Left">
+                <TextBlock x:Name="StatusText"
+                           Foreground="{DynamicResource HelperForeground}"
+                           VerticalAlignment="Center" />
+                <TextBlock x:Name="ProgressText"
+                           Foreground="{DynamicResource ButtonForeground}"
+                           Opacity="0.72"
+                           FontSize="11"
+                           Margin="0,2,0,0" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="{lex:Loc CopyPath}" Width="90" Click="CopyPathButton_Click" />
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</wpf:Window>

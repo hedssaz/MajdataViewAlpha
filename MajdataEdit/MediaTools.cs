@@ -275,7 +275,7 @@ internal static class MediaTools
         filters.Add($"[{previous}]tpad=stop_mode=clone:stop_duration={Fmt(1d / options.FrameRate)}," +
                     $"fps={options.FrameRate},format=yuv420p[vout]");
         var audioMap = hasAudio ? $" -map {audioInputIndex}:a:0" : string.Empty;
-        var audioCodec = hasAudio ? $" -c:a aac -b:a {audioBitrate}" : string.Empty;
+        var audioCodec = hasAudio ? $" -c:a aac -aac_coder twoloop -b:a {audioBitrate}" : string.Empty;
         var filter = Q(string.Join(";", filters));
         var videoOptions = $"-t {Fmt(duration)} -c:v libx264 -preset medium " +
                            $"-b:v {videoBitrate} -maxrate {videoBitrate} -bufsize {videoBitrate * 2L} " +
@@ -286,7 +286,7 @@ internal static class MediaTools
         {
             await RunFfmpegAsync(ffmpeg,
                 $"-y{inputs} -filter_complex {filter} -map \"[vout]\" {videoOptions} " +
-                $"-pass 1 -passlogfile {Q(passLog)} -an -f null NUL").ConfigureAwait(false);
+                $"-pass 1 -passlogfile {Q(passLog)} -an -f null -").ConfigureAwait(false);
             await RunFfmpegAsync(ffmpeg,
                 $"-y{inputs} -filter_complex {filter} -map \"[vout]\"{audioMap} {videoOptions} " +
                 $"-pass 2 -passlogfile {Q(passLog)}{audioCodec} -movflags +faststart {Q(outputPath)}")
@@ -406,6 +406,9 @@ internal static class MediaTools
 
     internal static string FindFfmpeg()
     {
+#if MACOS
+        return MajdataMac.Ffmpeg.Find() ?? throw new FileNotFoundException(MainWindow.GetLocalizedString("FfmpegNotFound"));
+#else
         var candidates = new List<string>();
         candidates.Add(AppContext.BaseDirectory);
         candidates.Add(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "MajdataView", "MajdataView_Data", "StreamingAssets")));
@@ -420,6 +423,7 @@ internal static class MediaTools
                 return path;
         }
         throw new FileNotFoundException(MainWindow.GetLocalizedString("FfmpegNotFound"));
+#endif
     }
 
     internal static byte[] ReadVideoPoster(string path)
@@ -527,15 +531,15 @@ internal static class MediaTools
         ".mp3" => "-c:a libmp3lame -q:a 2",
         ".ogg" => "-c:a libvorbis -q:a 6",
         ".flac" => "-c:a flac",
-        ".m4a" or ".aac" => "-c:a aac -b:a 256k",
+        ".m4a" or ".aac" => "-c:a aac -aac_coder twoloop -b:a 256k",
         _ => throw new InvalidOperationException(MainWindow.GetLocalizedString("UnsupportedMediaType"))
     };
 
     private static string GetVideoCodecArgs(string extension) => extension switch
     {
         ".webm" => "-c:v libvpx-vp9 -crf 24 -b:v 0 -c:a libopus -b:a 192k",
-        ".mp4" or ".mov" => "-c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart",
-        ".mkv" => "-c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k",
+        ".mp4" or ".mov" => "-c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -c:a aac -aac_coder twoloop -b:a 192k -movflags +faststart",
+        ".mkv" => "-c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -c:a aac -aac_coder twoloop -b:a 192k",
         _ => throw new InvalidOperationException(MainWindow.GetLocalizedString("UnsupportedMediaType"))
     };
 
@@ -549,7 +553,7 @@ internal static class MediaTools
             return (image.Width, image.Height);
         }
 
-        var ffprobe = Path.Combine(Path.GetDirectoryName(ffmpeg)!, "ffprobe.exe");
+        var ffprobe = Path.Combine(Path.GetDirectoryName(ffmpeg)!, "ffprobe" + Path.GetExtension(ffmpeg));
         if (!File.Exists(ffprobe))
             return await ProbeVideoSizeWithFfmpegAsync(ffmpeg, mediaPath).ConfigureAwait(false);
         using var process = new Process

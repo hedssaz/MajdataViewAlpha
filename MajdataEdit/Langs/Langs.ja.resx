@@ -868,7 +868,7 @@ Shake     <Shake*(True,強度,周波数[,角度,時間])> 画面を振動（Hz�
   <data name="InvalidMediaRange" xml:space="preserve"><value>有効な開始時間と終了時間を入力してください。</value></data>
   <data name="FfmpegFailed" xml:space="preserve"><value>ffmpeg の実行に失敗しました。</value></data>
   <data name="EmptyChart" xml:space="preserve"><value>現在の譜面は空です。</value></data>
-  <data name="ViewExecutableMissing" xml:space="preserve"><value>MajdataView.exe が見つかりません。完全なリリースパッケージ（App\MajdataView）を使用するか、MajdataView.exe を MajdataEdit.exe と同じフォルダーに配置してください。</value></data>
+  <data name="ViewExecutableMissing" xml:space="preserve"><value>MajdataView が見つかりません。完全なリリースパッケージを使用するか、MajdataView を MajdataEdit と同じフォルダーに配置してください。</value></data>
   <data name="FoundSyntaxErrors" xml:space="preserve"><value>{0} 件の構文エラーが見つかりました</value></data>
   <data name="SoftwareRenderMode" xml:space="preserve"><value>ソフトウェアレンダリングモードで実行しています。</value></data>
   <data name="AudioDecodeFailed" xml:space="preserve"><value>MP3/OGG 音声をデコードできませんでした。{0}</value></data>
@@ -904,7 +904,7 @@ Shake     <Shake*(True,強度,周波数[,角度,時間])> 画面を振動（Hz�
   <data name="SoundTouchTip" xml:space="preserve"><value>Touch の判定音に影響します。</value></data>
   <data name="SoundHanabiTip" xml:space="preserve"><value>花火音と Touch-Hold のループ音に影響します。</value></data>
   <data name="SoundMineTip" xml:space="preserve"><value>Mine ヒット音の倍率です。最終音量は Mine 音量 × 元の音量です。</value></data>
-  <data name="FfmpegNotFound" xml:space="preserve"><value>ffmpeg.exe が見つかりません。プログラムフォルダーまたは PATH に配置してください。</value></data>
+  <data name="FfmpegNotFound" xml:space="preserve"><value>ffmpeg が見つかりません。完全なリリースパッケージを使用するか、ffmpeg をインストールしてください（Windows ではプログラムフォルダーまたは PATH に配置）。</value></data>
   <data name="MuriDxUnsupported" xml:space="preserve"><value>無理配置チェックは現在 DX 譜面に対応していません。</value></data>
   <data name="MuriUnmeasuredSlide" xml:space="preserve"><value>[未計測] "{0}"({1}L,{2}C) は実測データがないため、撞尾チェックの対象外です。</value></data>
   <data name="UnhandledError" xml:space="preserve"><value>エラー</value></data>

@@ -36,9 +36,10 @@ public partial class MainWindow
     private static void StartIndependentPair()
     {
         AlphaSession.EnableIdentities();
-        var executable = Path.Combine(AppContext.BaseDirectory, "MajdataEdit.exe");
+        var executable = OperatingSystem.IsMacOS() ? Environment.ProcessPath! :
+            Path.Combine(AppContext.BaseDirectory, "MajdataEdit.exe");
         if (!File.Exists(executable)) throw new FileNotFoundException("找不到配套 MajdataEdit.exe", executable);
-        if (FindMajdataViewExecutable() == null) throw new FileNotFoundException("找不到配套 MajdataView.exe，请先构建并组装 Alpha 发布包。");
+        if (FindMajdataViewExecutable() == null) throw new FileNotFoundException("找不到配套的 MajdataView，请先构建并组装 Alpha 发布包。");
         var session = AlphaSession.Create();
         using var process = session.StartProcess(executable, false);
         // Edit starts exactly its own View once its window has loaded.
@@ -59,12 +60,22 @@ public partial class MainWindow
         var color = identityVisible ? roomIdentityColor ?? session.ColorHex : null;
         var nativeBorder = SetIdentityBorder(new System.Windows.Interop.WindowInteropHelper(this).Handle, color);
         ShowIdentityFallbackBorder(identityVisible && !nativeBorder ? color : null);
+#if MACOS
+        using var view = session.GetProcess(true);
+        var viewTitle = "MajdataViewAlpha v0.6.2" + (identityVisible ? marker : "");
+        if (view != null && titledView != (view.Id, viewTitle) && ViewApp.Read(session) != null)
+        {
+            ViewApp.SetTitle(session, viewTitle);
+            titledView = (view.Id, viewTitle);
+        }
+#else
         using var view = session.GetProcess(true);
         if (view?.MainWindowHandle is { } handle && handle != IntPtr.Zero)
         {
             SetWindowText(handle, "MajdataViewAlpha v0.6.2" + (identityVisible ? marker : ""));
             SetIdentityBorder(handle, color);
         }
+#endif
     }
     private void ShowIdentityFallbackBorder(string? hex)
     {
@@ -77,14 +88,30 @@ public partial class MainWindow
         if (identityFallbackBorder == null)
         {
             identityFallbackBorder = new Border { IsHitTestVisible = false, BorderThickness = new Thickness(2) };
+            Panel.SetZIndex(identityFallbackBorder, 1000);
+        }
+        if (identityFallbackBorder.Parent != root)
+        {
+            // Loading the sidebar replaces the window's root grid.
+            (identityFallbackBorder.Parent as Panel)?.Children.Remove(identityFallbackBorder);
             Grid.SetRowSpan(identityFallbackBorder, Math.Max(1, root.RowDefinitions.Count));
             Grid.SetColumnSpan(identityFallbackBorder, Math.Max(1, root.ColumnDefinitions.Count));
-            Panel.SetZIndex(identityFallbackBorder, 1000);
             root.Children.Add(identityFallbackBorder);
         }
         identityFallbackBorder.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
         identityFallbackBorder.Visibility = Visibility.Visible;
     }
+#if MACOS
+    private (int Pid, string Title) titledView;
+    private static bool SetIdentityBorder(IntPtr handle, string? hex) => false;
+    private static bool PairedViewHasWindow()
+    {
+        if (AlphaSession.Current is not { } session) return false;
+        using var process = session.GetProcess(true);
+        return process != null && ViewApp.Read(session) != null;
+    }
+#else
+    private bool PairedViewHasWindow() => GetPairedViewWindow() != IntPtr.Zero;
     private static bool SetIdentityBorder(IntPtr handle, string? hex)
     {
         if (handle == IntPtr.Zero) return false;
@@ -111,4 +138,5 @@ public partial class MainWindow
         StartupWindowProcessId(handle, out var pid);
         return pid == process.Id ? handle : IntPtr.Zero;
     }
+#endif
 }

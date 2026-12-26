@@ -1,0 +1,25 @@
+<wpf:Window x:Class="MajdataEdit.MuriCheckResult"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:wpf="clr-namespace:System.Windows"
+        xmlns:lex="http://wpflocalizeextension.codeplex.com"
+        Background="{DynamicResource WindowBackground}" WindowHeight="311" WindowWidth="484" ResizeMode="NoResize" WindowStartupLocation="Manual">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="100*" />
+        </Grid.ColumnDefinitions>
+
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="100*" />
+        </Grid.RowDefinitions>
+
+        <Label Grid.Row="0"
+               FontSize="13" FontWeight="Bold"
+               Foreground="{DynamicResource ButtonForeground}"
+               Content="{lex:Loc Key=GotoLineTooltip}" />
+        <ListBox x:Name="CheckResult_Listbox" Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2"
+                 Foreground="{DynamicResource ButtonForeground}"
+                 Background="{DynamicResource ButtonsBackground}"
+                 FontSize="12" />
+    </Grid>
+</wpf:Window>

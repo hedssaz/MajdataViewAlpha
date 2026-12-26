@@ -748,6 +748,9 @@ internal static partial class AlphaCommandHints
         if (data.Count > 0)
             window.CompletionList.SelectedItem = data[0];
 
+#if MACOS
+        ShowWithSideHint(window);
+#else
         Window? commandHint = null;
         void PositionHint()
         {
@@ -782,8 +785,10 @@ internal static partial class AlphaCommandHints
         };
         window.Show();
         PreviewSelected();
+#endif
     }
 
+#if !MACOS
     private static void ApplyDarkStyle(CompletionWindow window)
     {
         window.Background = HintBackground;
@@ -885,6 +890,7 @@ internal static partial class AlphaCommandHints
         tipStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(10, 8, 10, 8)));
         window.Resources[typeof(ToolTip)] = tipStyle;
     }
+#endif
 
     private static FrameworkElement BuildHintPanel(AlphaCommand command)
     {
@@ -964,8 +970,10 @@ internal static partial class AlphaCommandHints
         };
         window.Show();
         window.FollowCaret(textArea);
+#if !MACOS
         window.LocationChanged += (_, _) => PositionCurveWindows(window);
         window.SizeChanged += (_, _) => PositionCurveWindows(window);
+#endif
         UpdateCurveWindows(window, command.Name, curveText);
     }
 
@@ -1306,15 +1314,22 @@ internal static partial class AlphaCommandHints
     private sealed class AlphaCompletionData : ICompletionData
     {
         internal readonly AlphaCommand command;
+#if !MACOS
         private object? description;
+#endif
 
         public AlphaCompletionData(AlphaCommand command) => this.command = command;
 
         public ImageSource? Image => null;
         public string Text => command.Name;
         public object Content => BuildCompletionItem(command);
+#if MACOS
+        // ShowWithSideHint shows it instead of AvaloniaEdit's unstyled tip.
+        public object? Description => null;
+#else
         public object? Description => Describe(command.Name)?.kind == AlphaCommandKind.Effect
             ? null : description ??= BuildHintPanel(command);
+#endif
         public double Priority => 0;
 
         public void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs)

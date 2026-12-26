@@ -188,9 +188,14 @@ public partial class EditorSettingPanel : Window
 
     private void LoadPetChoices()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        // The launcher keeps its settings with the writable data, which macOS separates from the programs.
+        static IEnumerable<DirectoryInfo> Parents(string path)
+        {
+            var directory = new DirectoryInfo(path);
+            for (var depth = 0; depth < 10 && directory != null; depth++, directory = directory.Parent) yield return directory;
+        }
         string? petsRoot = null;
-        for (var depth = 0; depth < 10 && directory != null; depth++, directory = directory.Parent)
+        foreach (var directory in Parents(MajdataCore.AlphaSession.DataFolder(AppContext.BaseDirectory)).Concat(Parents(AppContext.BaseDirectory)))
         {
             var candidate = Path.Combine(directory.FullName, "Pets");
             if (Directory.Exists(candidate) && File.Exists(Path.Combine(directory.FullName, "launcher.json")))
@@ -769,9 +774,10 @@ public partial class EditorSettingPanel : Window
         EditorDecorationBg.Apply(window.DecorationBgHost, IndexToStyle(EditorBackgroundStyle.SelectedIndex));
     }
 
-    private static string[] FindSkinRoots() => MajdataCore.SkinPaths.Roots(AppContext.BaseDirectory);
+    private static string SkinData => MajdataCore.AlphaSession.DataFolder(AppContext.BaseDirectory);
+    private static string[] FindSkinRoots() => MajdataCore.SkinPaths.Roots(SkinData);
     private static string PreviewPath(string skin, string file) => Path.Combine(
-        MajdataCore.SkinPaths.Folder(FindSkinRoots(), skin, Path.Combine(AppContext.BaseDirectory, "Skin", skin)), file);
+        MajdataCore.SkinPaths.Folder(FindSkinRoots(), skin, Path.Combine(SkinData, "Skin", skin)), file);
 
     private void Window_Closing(object sender, CancelEventArgs e)
     {

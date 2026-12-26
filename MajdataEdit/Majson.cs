@@ -418,12 +418,22 @@ public class EditorSetting
     public int RenderMode = 0; // 0 = hardware rendering (default), 1 = software rendering
     public int SyntaxCheckLevel = 1; // 0 = disabled, 1 = warning (default), 2 = enabled
     public string SaveKey = "Ctrl+s";
+#if MACOS
+    // Command+Shift+Z is redo there.
+    public string SendViewerKey = "Ctrl+Return";
+#else
     public string SendViewerKey = "Ctrl+Shift+z";
+#endif
     public string FindKey = "Ctrl+f";
     public string SidebarKey = "Ctrl+Alt+b";
     public string MoveCaretUpKey = "Ctrl+Up";
     public string MoveCaretDownKey = "Ctrl+Down";
+#if MACOS
+    // Mac keyboards have no Insert key.
+    public string OverwriteKey = "Ctrl+Alt+i";
+#else
     public string OverwriteKey = "Insert";
+#endif
     public string EditorZoomWheel = "Ctrl+Wheel";
     public string WaveZoomWheel = "Ctrl+Wheel";
     public string MediaDeleteKey = "Delete";

@@ -111,8 +111,13 @@ public sealed class VisualStylePicker : Grid
             var host = new Border { ClipToBounds = true, Width = 640, Height = 360 };
             if (selectedIndex == 0)
                 host.Background = kind == "ViewBackground"
+#if MACOS
+                    ? new LinearGradientBrush { EndPoint = new RelativePoint(Math.Sqrt(.5), Math.Sqrt(.5), RelativeUnit.Relative),
+                        GradientStops = { new GradientStop(Color.FromRgb(247, 112, 206), 0), new GradientStop(Color.FromRgb(117, 81, 216), 1) } }
+#else
                     ? new LinearGradientBrush(Color.FromRgb(247, 112, 206), Color.FromRgb(117, 81, 216), 45)
-                    : (Brush)FindResource("WindowBackground");
+#endif
+                    : (Brush)this.FindResource("WindowBackground");
             else EditorDecorationBg.Apply(host, Themes[selectedIndex]);
             CarouselTransition.Replace(preview, new Viewbox { Child = host, Stretch = Stretch.Uniform }, transitionDirection);
         }

@@ -1,0 +1,11 @@
+<wpf:Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:wpf="clr-namespace:System.Windows"
+            xmlns:avalonEdit="http://icsharpcode.net/sharpdevelop/avalonedit"
+            xmlns:lex="http://wpflocalizeextension.codeplex.com"
+            x:Class="WpfCompat.TestPage" Title="Page" WindowWidth="400" WindowHeight="300">
+    <StackPanel>
+        <TextBlock x:Name="Short" Text="{lex:Loc Cancel}" />
+        <TextBlock x:Name="Named" Text="{lex:Loc Key=Files}" />
+        <avalonEdit:TextEditor x:Name="Editor" Height="100" FontSize="13" />
+    </StackPanel>
+</wpf:Window>

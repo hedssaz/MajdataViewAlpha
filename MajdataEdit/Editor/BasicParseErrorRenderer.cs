@@ -99,7 +99,7 @@ internal sealed class BasicParseErrorRenderer : IBackgroundRenderer
 
             var lineTop = visualLine.VisualTop - textView.ScrollOffset.Y;
             drawingContext.DrawRectangle(lineFill, null,
-                new System.Windows.Rect(0d, lineTop, textView.ActualWidth, visualLine.Height));
+                new Rect(0d, lineTop, textView.ActualWidth, visualLine.Height));
 
             var segment = GetTokenSegment(documentLine);
             foreach (var rect in BackgroundGeometryBuilder.GetRectsForSegment(textView, segment))
@@ -112,8 +112,8 @@ internal sealed class BasicParseErrorRenderer : IBackgroundRenderer
                     var next = Math.Min(right, x + 2d);
                     drawingContext.DrawLine(
                         wavePen,
-                        new System.Windows.Point(x, baseline + (up ? 0d : 1.5d)),
-                        new System.Windows.Point(next, baseline + (up ? 1.5d : 0d)));
+                        new Point(x, baseline + (up ? 0d : 1.5d)),
+                        new Point(next, baseline + (up ? 1.5d : 0d)));
                     up = !up;
                 }
             }

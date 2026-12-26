@@ -11,7 +11,7 @@ internal static class RoomNetworkTrace
         {
             lock (gate)
             {
-                var path = Path.Combine(AppContext.BaseDirectory, "collaboration-network.log");
+                var path = Path.Combine(MajdataCore.AlphaSession.DataFolder(AppContext.BaseDirectory), "collaboration-network.log");
                 if (File.Exists(path) && new FileInfo(path).Length > 1024 * 1024) File.WriteAllText(path, "");
                 File.AppendAllText(path, $"[{DateTime.Now:O}] {message}{Environment.NewLine}");
             }

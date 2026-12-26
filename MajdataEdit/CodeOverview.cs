@@ -18,8 +18,8 @@ internal sealed class CodeOverview : Border
         Width = 220; VerticalAlignment = VerticalAlignment.Top;
         HorizontalAlignment = HorizontalAlignment.Right; CornerRadius = new CornerRadius(4);
         var content = new Grid();
-        var button = new Button { Width = 22, Height = 22, ToolTip = "收起代码概览",
-            Template = (ControlTemplate)FindResource("TabCloseButton") };
+        var button = new Button { Width = 22, Height = 22, ToolTip = "收起代码概览" };
+        button.SetResourceReference(Control.TemplateProperty, "TabCloseButton");
         button.SetResourceReference(Control.ForegroundProperty, "ButtonForeground");
         button.Click += (_, _) => close();
         button.HorizontalAlignment = HorizontalAlignment.Right; button.VerticalAlignment = VerticalAlignment.Top;
@@ -30,7 +30,7 @@ internal sealed class CodeOverview : Border
     }
     private void ApplyTheme()
     {
-        var brush = ((Brush)FindResource("EditorBackground")).Clone(); brush.Opacity = .5;
+        var brush = ((Brush)this.FindResource("EditorBackground")).Clone(); brush.Opacity = .5;
         Background = brush;
     }
     private void AlignToText(object sender, RoutedEventArgs e)
@@ -84,7 +84,7 @@ internal sealed class CodeOverview : Border
             editor.TextArea.TextView.VisualLinesChanged += EditorScrolled;
             editor.SizeChanged += EditorScrolled;
             ThemeManager.ThemeChanged += ThemeChanged;
-            IsVisibleChanged += (_, _) => { if (IsVisible) QueueSync(); };
+            this.IsVisibleChanged += (_, _) => { if (IsVisible) QueueSync(); };
         }
         internal void Detach()
         {
@@ -141,10 +141,10 @@ internal sealed class CodeOverview : Border
             updatingScroll = false;
             if (!TryVisibleBounds(out var top, out var bottom)) return;
             top -= preview.VerticalOffset; bottom -= preview.VerticalOffset;
-            var clippedTop = Math.Clamp(top, 0, ActualHeight);
+            var clippedTop = Math.Clamp(top, 0, this.ActualHeight);
             Canvas.SetTop(indicator, clippedTop); Canvas.SetLeft(indicator, 1);
-            indicator.Width = Math.Max(0, ActualWidth - 2);
-            indicator.Height = Math.Max(2, Math.Min(ActualHeight, bottom) - clippedTop);
+            indicator.Width = Math.Max(0, this.ActualWidth - 2);
+            indicator.Height = Math.Max(2, Math.Min(this.ActualHeight, bottom) - clippedTop);
         }
         private bool TryVisibleBounds(out double top, out double bottom)
         {

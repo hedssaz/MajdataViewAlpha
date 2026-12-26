@@ -12,6 +12,10 @@ internal sealed class WrappedLineSpacing : VisualLineElementGenerator
 
     internal static FontFamily CreateFont(FontFamily source)
     {
+#if MACOS
+        // TextEditorOptions.LineHeightFactor sets the row height there.
+        return source;
+#else
         var font = new FontFamily
         {
             LineSpacing = source.LineSpacing * 1.2 * ContinuationRatio,
@@ -22,6 +26,7 @@ internal sealed class WrappedLineSpacing : VisualLineElementGenerator
             Target = source.BaseUri == null ? source.Source : new Uri(source.BaseUri, source.Source).AbsoluteUri
         });
         return font;
+#endif
     }
 
     public override int GetFirstInterestedOffset(int startOffset)

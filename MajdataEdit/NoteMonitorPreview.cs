@@ -16,7 +16,8 @@ internal sealed class NoteMonitorPreview
         var note=entry.Note;
         var skin=entry.Type switch {"tap"=>settings.TapSkin,"hold"=>settings.HoldSkin,
             "star"=>settings.StarSkin,"slide"=>settings.SlideSkin,_=>settings.Skin};
-        var root=SkinPaths.Folder(SkinPaths.Roots(AppContext.BaseDirectory),skin,Path.Combine(AppContext.BaseDirectory,"Skin",skin));
+        var data=AlphaSession.DataFolder(AppContext.BaseDirectory);
+        var root=SkinPaths.Folder(SkinPaths.Roots(data),skin,Path.Combine(data,"Skin",skin));
         var mine=entry.Body && !note.isTrajectoryOnly ? note.isMineSlide : note.isMineHead;
         var suffix=mine ? ""
             : (entry.Body && !note.isTrajectoryOnly ? note.isSlideBreak : note.isBreak) ? "_break"
@@ -40,55 +41,55 @@ internal sealed class NoteMonitorPreview
             }
             images[(path,mine)]=(info.LastWriteTimeUtc.Ticks,info.Length,result); return result;
         }
+        // Built from child drawings, because Avalonia's DrawingGroup.Open cannot take images.
         var drawing=new DrawingGroup();
-        using(var context=drawing.Open())
+        void Shape(Brush brush,Pen? pen,Rect rect,double radius)=>drawing.Children.Add(new GeometryDrawing
+            { Brush=brush,Pen=pen,Geometry=new RectangleGeometry(rect,radius,radius) });
+        void Picture(BitmapSource image,Rect rect)=>drawing.Children.Add(new ImageDrawing { ImageSource=image,Rect=rect });
+        Shape(Brushes.Transparent,null,new Rect(0,0,96,64),0);
+        if(entry.Type=="blockarea")
+            Shape(new SolidColorBrush(Color.FromArgb(160,240,55,75)),new Pen(Brushes.IndianRed,2),new Rect(27,12,42,40),4);
+        else if(!string.IsNullOrEmpty(note.noteSkin) && (entry.Type!="slide" || note.isTrajectoryOnly))
+            Picture(Load(Path.Combine(folder,note.noteSkin)),new Rect(24,8,48,48));
+        else if(entry.Type=="slide")
         {
-            context.DrawRectangle(Brushes.Transparent,null,new Rect(0,0,96,64));
-            if(entry.Type=="blockarea")
+            var image=Load(Path.Combine(root,"slide"+suffix+".png"));
+            for(var x=8;x<86;x+=14) Picture(image,new Rect(x,22,22,20));
+        }
+        else if(entry.Type is "touch" or "touchhold")
+        {
+            var petals=new DrawingGroup();
+            void Leaf(BitmapSource image,Transform transform)
             {
-                context.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(160,240,55,75)),new Pen(Brushes.IndianRed,2),new Rect(27,12,42,40),4,4);
+                var leaf=new DrawingGroup { Transform=transform };
+                leaf.Children.Add(new ImageDrawing { ImageSource=image,
+                    Rect=new Rect(-image.PixelWidth/200d,-image.PixelHeight/200d,image.PixelWidth/100d,image.PixelHeight/100d) });
+                petals.Children.Add(leaf);
             }
-            else if(!string.IsNullOrEmpty(note.noteSkin) && (entry.Type!="slide" || note.isTrajectoryOnly))
-                context.DrawImage(Load(Path.Combine(folder,note.noteSkin)),new Rect(24,8,48,48));
-            else if(entry.Type=="slide")
+            for(var petal=0;petal<4;petal++)
             {
-                var image=Load(Path.Combine(root,"slide"+suffix+".png"));
-                for(var x=8;x<86;x+=14) context.DrawImage(image,new Rect(x,22,22,20));
+                var touchHold=entry.Type=="touchhold";
+                var file=touchHold ? "touchhold_"+(suffix=="_break" ? "break_" : "")+petal+".png" : "touch"+suffix+".png";
+                var image=Load(Path.Combine(root,file));
+                var angle=(touchHold ? 45 : 0)+petal*90;
+                // Same leaf layout as View, slightly closed for the monitor thumbnail.
+                var radians=angle*Math.PI/180;
+                Leaf(image,new TransformGroup { Children={ new RotateTransform(petal*90-(touchHold ? 135 : 180)),
+                    new TranslateTransform(.526*Math.Sin(radians),-.526*Math.Cos(radians)) } });
             }
-            else if(entry.Type is "touch" or "touchhold")
-            {
-                var petals=new DrawingGroup();
-                using(var leaves=petals.Open())
-                {
-                    for(var petal=0;petal<4;petal++)
-                    {
-                        var touchHold=entry.Type=="touchhold";
-                        var file=touchHold ? "touchhold_"+(suffix=="_break" ? "break_" : "")+petal+".png" : "touch"+suffix+".png";
-                        var image=Load(Path.Combine(root,file));
-                        var angle=(touchHold ? 45 : 0)+petal*90;
-                        // Same leaf layout as View, slightly closed for the monitor thumbnail.
-                        var radians=angle*Math.PI/180;
-                        leaves.PushTransform(new TranslateTransform(.526*Math.Sin(radians),-.526*Math.Cos(radians)));
-                        leaves.PushTransform(new RotateTransform(petal*90-(touchHold ? 135 : 180)));
-                        leaves.DrawImage(image,new Rect(-image.PixelWidth/200d,-image.PixelHeight/200d,image.PixelWidth/100d,image.PixelHeight/100d));
-                        leaves.Pop(); leaves.Pop();
-                    }
-                    var pointSuffix=entry.Type=="touchhold" && suffix!="_break" ? "" : suffix;
-                    var point=Load(Path.Combine(root,"touch_point"+pointSuffix+".png"));
-                    leaves.DrawImage(point,new Rect(-point.PixelWidth/200d,-point.PixelHeight/200d,point.PixelWidth/100d,point.PixelHeight/100d));
-                }
-                var bounds=petals.Bounds; var scale=Math.Min(56/bounds.Width,56/bounds.Height);
-                context.PushTransform(new TranslateTransform(48-(bounds.Left+bounds.Width/2)*scale,32-(bounds.Top+bounds.Height/2)*scale));
-                context.PushTransform(new ScaleTransform(scale,scale));
-                context.DrawDrawing(petals); context.Pop(); context.Pop();
-            }
-            else
-            {
-                var file=entry.Type+suffix+".png";
-                var rect=entry.Type=="hold" ? new Rect(34,4,28,56) : new Rect(23,7,50,50);
-                context.DrawImage(Load(Path.Combine(root,file)),rect);
-                if(note.isEx) context.DrawImage(Load(Path.Combine(root,entry.Type+"_ex.png")),rect);
-            }
+            var pointSuffix=entry.Type=="touchhold" && suffix!="_break" ? "" : suffix;
+            Leaf(Load(Path.Combine(root,"touch_point"+pointSuffix+".png")),Transform.Identity);
+            var bounds=petals.Bounds; var scale=Math.Min(56/bounds.Width,56/bounds.Height);
+            petals.Transform=new TransformGroup { Children={ new ScaleTransform(scale,scale),
+                new TranslateTransform(48-(bounds.Left+bounds.Width/2)*scale,32-(bounds.Top+bounds.Height/2)*scale) } };
+            drawing.Children.Add(petals);
+        }
+        else
+        {
+            var file=entry.Type+suffix+".png";
+            var rect=entry.Type=="hold" ? new Rect(34,4,28,56) : new Rect(23,7,50,50);
+            Picture(Load(Path.Combine(root,file)),rect);
+            if(note.isEx) Picture(Load(Path.Combine(root,entry.Type+"_ex.png")),rect);
         }
         var source=new DrawingImage(drawing); source.Freeze(); return source;
     }

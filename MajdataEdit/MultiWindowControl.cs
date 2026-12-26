@@ -67,7 +67,11 @@ public partial class MainWindow
         }
         var rectangle = new MultiRect();
         using var view = WebControl.ViewSession?.GetProcess(true);
+#if MACOS
+        if (view != null) ReadViewWindow(WebControl.ViewSession!, out rectangle);
+#else
         if (view?.MainWindowHandle is { } handle && handle != IntPtr.Zero) GetWindowRect(handle, out rectangle);
+#endif
         return new(ok, message ?? (multiPreparing ? "准备中" : multiRecording ? "录制中" : multiMessage),
             SimaiProcess.title ?? "未打开谱面", isPlaying, multiRecording || state == true,
             selectedDifficulty >= 0 && state.HasValue && view != null,
@@ -116,7 +120,7 @@ public partial class MainWindow
                 {
                     GroupControl.Validate(command);
                     using var process = Process.GetCurrentProcess();
-                    if (AlphaSession.Current == null || command.Session != AlphaSession.Current.Id || command.ProcessStart != process.StartTime.ToUniversalTime().Ticks)
+                    if (AlphaSession.Current == null || command.Session != AlphaSession.Current.Id || command.ProcessStart != AlphaSession.StartTicks(process))
                         throw new InvalidOperationException("目标实例已变化，请刷新列表。");
                     result = await HandleGroupCommand(command);
                 }
@@ -197,12 +201,19 @@ public partial class MainWindow
         if (command.Action == "layout")
         {
             using var view = AlphaSession.Current!.GetProcess(true);
+#if MACOS
+            if (view == null || ViewApp.Read(AlphaSession.Current) is not { } window)
+                throw new InvalidOperationException("View 窗口尚未就绪。");
+            ViewApp.SetFrame(AlphaSession.Current, new Rect(command.X, command.Y,
+                command.Width + window.Frame.Width - window.Content.Width, command.Height + window.Frame.Height - window.Content.Height));
+#else
             if (view == null || view.MainWindowHandle == IntPtr.Zero ||
                 !GetWindowRect(view.MainWindowHandle, out var outer) || !GetClientRect(view.MainWindowHandle, out var client) ||
                 !MoveWindow(view.MainWindowHandle, command.X, command.Y,
                     command.Width + outer.Right - outer.Left - client.Right,
                     command.Height + outer.Bottom - outer.Top - client.Bottom, true))
                 throw new InvalidOperationException("View 窗口尚未就绪。");
+#endif
             return MultiStatus(true, "布局已应用");
         }
         if (command.Action.StartsWith("prepare-"))
@@ -234,7 +245,12 @@ public partial class MainWindow
                 if (command.Action == "prepare-record")
                 {
                     using (var view = AlphaSession.Current?.GetProcess(true))
-                        if (view != null && GetWindowRect(view.MainWindowHandle, out var rectangle)) multiRestoreRectangle = rectangle;
+                        if (view != null &&
+#if MACOS
+                            ReadViewWindow(AlphaSession.Current!, out var rectangle)) multiRestoreRectangle = rectangle;
+#else
+                            GetWindowRect(view.MainWindowHandle, out var rectangle)) multiRestoreRectangle = rectangle;
+#endif
                     multiRecordOptions = new() { FrameRate = command.Fps, Width = command.Width, Height = command.Height, FileName = command.FileName, RevealOutput = false };
                     // All participants use the same frame-zero and intro duration.
                     await Task.Run(() => renderSoundEffect(multiIntroDuration, command.IncludeMusic));
@@ -247,7 +263,9 @@ public partial class MainWindow
                     var readyUntil = DateTime.UtcNow.AddSeconds(120);
                     while (!File.Exists(multiOutput + ".ready"))
                     {
-                        if (multiGeneration != viewControlGeneration || DateTime.UtcNow > readyUntil || AlphaSession.Current.ReadViewRecording() == false) throw new IOException("View 录制准备未完成。");
+                        if (multiGeneration != viewControlGeneration || DateTime.UtcNow > readyUntil || 
+                            // View publishes its state every half second; an older one still says it is not recording.
+                            AlphaSession.Current.ReadViewRecording(out var seen) == false && seen > multiRecordGeneration) throw new IOException("View 录制准备未完成。");
                         await Task.Delay(50);
                     }
                 }
@@ -339,14 +357,32 @@ public partial class MainWindow
             await Task.Delay(400);
             if (generation != viewControlGeneration || multiRecording != positionOnly) return;
             using var view = AlphaSession.Current?.GetProcess(true);
+#if MACOS
+            // View keeps its window still while it records.
+            if (view == null || positionOnly) return;
+            ViewApp.SetFrame(AlphaSession.Current!, new Rect(rectangle.Left, rectangle.Top,
+                rectangle.Right - rectangle.Left, rectangle.Bottom - rectangle.Top));
+#else
             if (view == null || view.MainWindowHandle == IntPtr.Zero) return;
             SetWindowPos(view.MainWindowHandle, IntPtr.Zero, rectangle.Left, rectangle.Top,
                 rectangle.Right - rectangle.Left, rectangle.Bottom - rectangle.Top,
                 0x0004 | 0x0010 | (positionOnly ? 0x0001u : 0u));
+#endif
         }
     }
     [StructLayout(LayoutKind.Sequential)] private struct MultiRect { public int Left, Top, Right, Bottom; }
+#if MACOS
+    private static bool ReadViewWindow(AlphaSession session, out MultiRect rectangle)
+    {
+        rectangle = default;
+        if (ViewApp.Read(session) is not { Frame: var frame }) return false;
+        rectangle = new() { Left = (int)Math.Round(frame.X), Top = (int)Math.Round(frame.Y),
+            Right = (int)Math.Round(frame.Right), Bottom = (int)Math.Round(frame.Bottom) };
+        return true;
+    }
+#else
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr handle, out MultiRect rectangle);
     [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr handle, out MultiRect rectangle);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr handle, IntPtr after, int x, int y, int width, int height, uint flags);
+#endif
 }

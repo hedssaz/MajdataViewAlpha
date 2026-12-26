@@ -12,8 +12,8 @@ namespace MajdataEdit;
 internal sealed class FindReplacePanel : Window
 {
     private readonly TextEditor editor;
-    private readonly TextBox query = new();
-    private readonly TextBox replacement = new();
+    private readonly TextBox query = new() { Text = "" };
+    private readonly TextBox replacement = new() { Text = "" };
     private readonly ListBox results = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent };
     private readonly TextBlock count = SessionTheme.Text("");
     private readonly Button replace = SessionTheme.Button("替换选中");
@@ -43,12 +43,21 @@ internal sealed class FindReplacePanel : Window
         count.SetResourceReference(TextBlock.ForegroundProperty, "MutedForeground");
         fields.Children.Add(count); body.Children.Add(fields);
 
+#if MACOS
+        results.ItemTemplate = new FuncDataTemplate<Match>((match, _) =>
+        {
+            var text = new TextBlock { Text = match?.Display, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 6, 4, 6) };
+            text.SetResourceReference(TextBlock.ForegroundProperty, "ButtonForeground");
+            return text;
+        });
+#else
         var text = new FrameworkElementFactory(typeof(TextBlock));
         text.SetBinding(TextBlock.TextProperty, new Binding(nameof(Match.Display)));
         text.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
         text.SetValue(MarginProperty, new Thickness(4, 6, 4, 6));
         text.SetResourceReference(TextBlock.ForegroundProperty, "ButtonForeground");
         results.ItemTemplate = new DataTemplate { VisualTree = text };
+#endif
         results.SetResourceReference(ForegroundProperty, "ButtonForeground");
         VirtualizingPanel.SetVirtualizationMode(results, VirtualizationMode.Recycling);
         Grid.SetRow(results, 1); body.Children.Add(results); Content = body;
@@ -69,7 +78,7 @@ internal sealed class FindReplacePanel : Window
             if (ItemsControl.ContainerFromElement(results, e.OriginalSource as DependencyObject) is ListBoxItem)
                 JumpToResult();
         };
-        results.KeyDown += (_, e) => { if (e.Key == Key.Enter) { JumpToResult(); e.Handled = true; } };
+        results.PreviewKeyDown += (_, e) => { if (e.Key == Key.Enter) { JumpToResult(); e.Handled = true; } };
         replace.Click += (_, _) => ReplaceSelected();
         replaceAll.Click += (_, _) => ReplaceAll();
         Closed += (_, _) => { refresh.Stop(); editor.TextChanged -= EditorTextChanged; };

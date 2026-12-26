@@ -3,6 +3,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+#if !MACOS
+using DrawnElement = System.Windows.FrameworkElement;
+#endif
 
 namespace MajdataEdit;
 
@@ -10,8 +13,8 @@ internal sealed class ExportRangeSelector : StackPanel
 {
     private readonly CheckBox enabled = new() { Content = "选择导出区间" };
     private readonly CheckBox snap = new() { Content = "吸附小节", IsChecked = true };
-    private readonly TextBox start = new() { Width = 76 };
-    private readonly TextBox end = new() { Width = 76 };
+    private readonly TextBox start = new() { Width = 80 };
+    private readonly TextBox end = new() { Width = 80 };
     private readonly RangeTimeline timeline;
     private bool updating;
     internal MediaRange? Selection => enabled.IsChecked == true ? new(timeline.Start, timeline.End) : null;
@@ -117,7 +120,7 @@ internal sealed class ExportRangeSelector : StackPanel
         if (!updating) SelectionChanged?.Invoke();
     }
 
-    private sealed class RangeTimeline : FrameworkElement
+    private sealed class RangeTimeline : DrawnElement
     {
         internal double Duration, Start, End;
         internal bool Selected;
@@ -138,14 +141,18 @@ internal sealed class ExportRangeSelector : StackPanel
             base.OnRender(dc);
             dc.DrawRoundedRectangle(Brush("PreviewBackground"), new Pen(Brush("MenuSeparator"), 1), new Rect(.5, .5, Math.Max(0, ActualWidth - 1), ActualHeight - 1), 5, 5);
             if (Duration <= 0) return;
+#if MACOS
+            using var fade = dc.PushOpacity(IsEnabled ? 1 : .4);
+#else
             dc.PushOpacity(IsEnabled ? 1 : .4);
+#endif
             const double trackY = 25;
             dc.DrawRoundedRectangle(Brush("ScrollTrack"), null, new Rect(Inset, trackY - 2, Math.Max(0, ActualWidth - 2 * Inset), 4), 2, 2);
             if (Selected)
             {
-                dc.PushOpacity(.12);
-                dc.DrawRoundedRectangle(Brush("HelperForeground"), null, new Rect(X(Start), trackY - 13, Math.Max(0, X(End) - X(Start)), 26), 3, 3);
-                dc.Pop();
+                var tint = Brush("HelperForeground").Clone();
+                tint.Opacity *= .12;
+                dc.DrawRoundedRectangle(tint, null, new Rect(X(Start), trackY - 13, Math.Max(0, X(End) - X(Start)), 26), 3, 3);
                 dc.DrawRoundedRectangle(Brush("HelperForeground"), null, new Rect(X(Start), trackY - 2, Math.Max(0, X(End) - X(Start)), 4), 2, 2);
             }
             var lastLabel = double.NegativeInfinity;
@@ -167,7 +174,9 @@ internal sealed class ExportRangeSelector : StackPanel
                     dc.DrawLine(new Pen(Brush("PreviewBackground"), 1), new Point(x, trackY - 4), new Point(x, trackY + 4));
                 }
             dc.DrawEllipse(Brush("ButtonForeground"), new Pen(Brush("PreviewBackground"), 1), new Point(X(cursor), trackY), 3.5, 3.5);
+#if !MACOS
             dc.Pop();
+#endif
         }
 
         protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)

@@ -24,6 +24,7 @@ using System.Windows.Threading;
 using DiscordRPC;
 using MajdataEdit.AutoSaveModule;
 using MajdataEdit.Editor;
+using ICSharpCode.AvalonEdit.Document;
 using Microsoft.Win32;
 using Newtonsoft.Json;
 using MajdataCore;
@@ -33,6 +34,7 @@ using Un4seen.Bass;
 using Un4seen.Bass.AddOn.Fx;
 using WPFLocalizeExtension.Engine;
 using WPFLocalizeExtension.Extensions;
+using Bitmap = System.Drawing.Bitmap;
 using Brush = System.Drawing.Brush;
 using Color = System.Drawing.Color;
 using DashStyle = System.Drawing.Drawing2D.DashStyle;
@@ -171,9 +173,14 @@ public partial class MainWindow : Window
 
 
     //*UI DRAWING
+#if MACOS
+    private readonly MajdataMac.FrameTimer visualEffectRefreshTimer = new();
+    private MajdataMac.WaveSurface? WaveBitmap;
+#else
     private readonly Timer visualEffectRefreshTimer = new(33);
 
     private WriteableBitmap? WaveBitmap;
+#endif
 
     //*TEXTBOX CONTROL
     private string GetRawFumenText()
@@ -491,7 +498,7 @@ public partial class MainWindow : Window
     // Errors found in the chart text, kept apart from the beats View reported it
     // could not build so a new validation pass does not wipe View's report.
     private List<BasicParseError> textParseErrors = new();
-    private readonly List<ICSharpCode.AvalonEdit.Document.TextAnchor> diagnosedSlotAnchors = new();
+    private readonly List<TextAnchor> diagnosedSlotAnchors = new();
 
     private List<BasicParseError> SuppressActiveTimingSlotErrors(List<BasicParseError> errors)
     {
@@ -603,7 +610,7 @@ public partial class MainWindow : Window
             var anchor = FumenContent.Document.CreateAnchor(fumenEditor.NormalizedToRawOffset(
                 GetTextOffset(source, error.PositionY, error.PositionX)));
             anchor.SurviveDeletion = true;
-            anchor.MovementType = ICSharpCode.AvalonEdit.Document.AnchorMovementType.BeforeInsertion;
+            anchor.MovementType = AnchorMovementType.BeforeInsertion;
             diagnosedSlotAnchors.Add(anchor);
         }
         ApplyParseErrorMarks();
@@ -786,13 +793,8 @@ public partial class MainWindow : Window
         if (writeToDisk)
         {
             // Serialize cross-process saves and refuse stale whole-document overwrites.
-            using var saveMutex = new Mutex(false, "Local\\MajdataAlpha.ChartSave");
-            bool acquired;
-            try { acquired = saveMutex.WaitOne(TimeSpan.FromSeconds(5)); }
-            catch (AbandonedMutexException) { acquired = true; }
-            if (!acquired) { MessageBox.Show("另一个实例正在保存，请稍后再试。"); return; }
-            bool conflict;
-            try
+            var conflict = false;
+            void WriteChart()
             {
                 var path = Path.Combine(maidataDir, "maidata.txt");
                 conflict = chartRoom?.IsHost != true && ChartWasChangedElsewhere(path);
@@ -803,7 +805,23 @@ public partial class MainWindow : Window
                     if (CommitChartMediaChanges()) SetSavedState(true);
                 }
             }
+#if MACOS
+            // "Local" mutexes are per login session on Unix, and every app started from Finder has its own.
+            try
+            {
+                MajdataCore.MacSystem.WithFileLock(Path.Combine(MajdataCore.AlphaSession.Root, "..", "chart-save.lock"),
+                    () => { WriteChart(); return true; });
+            }
+            catch (TimeoutException) { MessageBox.Show("另一个实例正在保存，请稍后再试。"); return; }
+#else
+            using var saveMutex = new Mutex(false, "Local\\MajdataAlpha.ChartSave");
+            bool acquired;
+            try { acquired = saveMutex.WaitOne(TimeSpan.FromSeconds(5)); }
+            catch (AbandonedMutexException) { acquired = true; }
+            if (!acquired) { MessageBox.Show("另一个实例正在保存，请稍后再试。"); return; }
+            try { WriteChart(); }
             finally { saveMutex.ReleaseMutex(); }
+#endif
             if (conflict && MessageBox.Show(this, "磁盘上的谱面已更改。要把当前编辑内容另存为一份 TXT 副本吗？",
                     "谱面版本冲突", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
                 SaveChartCopy();
@@ -1020,6 +1038,9 @@ public partial class MainWindow : Window
         var json = File.ReadAllText(editorSettingFilename);
         var storedSettings = JObject.Parse(json);
         editorSetting = JsonConvert.DeserializeObject<EditorSetting>(json)!;
+#if MACOS
+        ReplaceWindowsShortcuts(editorSetting);
+#endif
         if (!storedSettings.ContainsKey(nameof(EditorSetting.QuickControlDefaultsVersion)))
         {
             editorSetting.EnableVisualChartEditor = true;
@@ -1069,7 +1090,7 @@ public partial class MainWindow : Window
         editorSetting.StarSkin = string.IsNullOrWhiteSpace(editorSetting.StarSkin) ? editorSetting.Skin : editorSetting.StarSkin;
         const string legacyPinkSuffix = "-pink";
         if (editorSetting.StarSkin.EndsWith(legacyPinkSuffix, StringComparison.OrdinalIgnoreCase) &&
-            MajdataCore.SkinPaths.Folder(MajdataCore.SkinPaths.Roots(AppContext.BaseDirectory), editorSetting.StarSkin, null) == null)
+            MajdataCore.SkinPaths.Folder(MajdataCore.SkinPaths.Roots(AlphaSession.DataFolder(AppContext.BaseDirectory)), editorSetting.StarSkin, null) == null)
         {
             editorSetting.StarSkin = editorSetting.StarSkin[..^legacyPinkSuffix.Length];
             editorSetting.PinkStar = true;
@@ -1103,20 +1124,20 @@ public partial class MainWindow : Window
 
     public void SaveEditorSetting()
     {
-        var sharedPath = Path.Combine(AppContext.BaseDirectory, "EditorSetting.json");
+        var sharedPath = Path.Combine(MajdataCore.AlphaSession.DataFolder(AppContext.BaseDirectory), "EditorSetting.json");
         if (File.Exists(sharedPath))
             CopyVolumeDefaults(JsonConvert.DeserializeObject<EditorSetting>(File.ReadAllText(sharedPath))!, editorSetting!);
         var json = JsonConvert.SerializeObject(editorSetting, Formatting.Indented);
         File.WriteAllText(editorSettingFilename, json);
         // New independent sessions inherit the latest editor preferences.
-        var baseline = Path.Combine(AppContext.BaseDirectory, "EditorSetting.json");
+        var baseline = Path.Combine(MajdataCore.AlphaSession.DataFolder(AppContext.BaseDirectory), "EditorSetting.json");
         if (!IsBatchWorker && !string.Equals(Path.GetFullPath(editorSettingFilename), baseline, StringComparison.OrdinalIgnoreCase))
             File.WriteAllText(baseline, json);
     }
 
     internal void SaveSharedVolume()
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "EditorSetting.json");
+        var path = Path.Combine(MajdataCore.AlphaSession.DataFolder(AppContext.BaseDirectory), "EditorSetting.json");
         var settings = File.Exists(path) ? JObject.Parse(File.ReadAllText(path)) : JObject.FromObject(editorSetting!);
         foreach (var field in typeof(EditorSetting).GetFields().Where(field =>
                      field.Name.StartsWith("Default_", StringComparison.Ordinal) && field.Name.EndsWith("_Level", StringComparison.Ordinal)))
@@ -1126,7 +1147,7 @@ public partial class MainWindow : Window
 
     internal void ReadSharedVolume()
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "EditorSetting.json");
+        var path = Path.Combine(MajdataCore.AlphaSession.DataFolder(AppContext.BaseDirectory), "EditorSetting.json");
         var volume = File.Exists(path) ? JsonConvert.DeserializeObject<EditorSetting>(File.ReadAllText(path))! : editorSetting!;
         Bass.BASS_ChannelSetAttribute(bgmStream, BASSAttribute.BASS_ATTRIB_VOL, volume.Default_BGM_Level);
         Bass.BASS_ChannelSetAttribute(trackStartStream, BASSAttribute.BASS_ATTRIB_VOL, volume.Default_BGM_Level);
@@ -1285,7 +1306,9 @@ public partial class MainWindow : Window
     {
         try
         {
-
+#if MACOS
+            UpdateTimeDisplay();
+#endif
             DrawWave();
         }
         catch (Exception ex)
@@ -1718,6 +1741,7 @@ public partial class MainWindow : Window
             note.startPosition is >= 1 and <= 8);
     }
 
+#if !MACOS
     private void DrawFFT()
     {
         Dispatcher.InvokeAsync(() =>
@@ -1761,6 +1785,7 @@ public partial class MainWindow : Window
             writableBitmap.Unlock();
         });
     }
+#endif
 
     private void InitWave()
     {
@@ -1771,6 +1796,7 @@ public partial class MainWindow : Window
         var pixelHeight = wavePixelHeight = Math.Max(1, (int)Math.Round((MusicWave.ActualHeight > 1 ? MusicWave.ActualHeight : wavePaintHeight) * dpi.DpiScaleY));
         waveRasterScaleX = dpi.DpiScaleX;
         waveRasterScaleY = dpi.DpiScaleY;
+#if !MACOS
         if (WaveBitmap != null && WaveBitmap.PixelWidth >= pixelWidth && WaveBitmap.PixelHeight >= pixelHeight) return;
         // Keep one backing surface through pane/height transitions. A new surface
         // is attached only after drawing, so an empty bitmap is never presented.
@@ -1778,10 +1804,12 @@ public partial class MainWindow : Window
         var capacityWidth = Math.Max(pixelWidth, (int)Math.Ceiling(window.ActualWidth * dpi.DpiScaleX));
         var capacityHeight = Math.Max(pixelHeight, (int)Math.Ceiling(window.ActualHeight * dpi.DpiScaleY));
         WaveBitmap = new WriteableBitmap(capacityWidth, capacityHeight, 96, 96, PixelFormats.Pbgra32, null);
+#endif
     }
 
     private void QueueWaveResize() => DrawWave();
 
+#if !MACOS
     private void DrawWave()
     {
         if (Interlocked.CompareExchange(ref waveRedrawQueued, 1, 0) != 0)
@@ -1800,8 +1828,13 @@ public partial class MainWindow : Window
             }
         }), System.Windows.Threading.DispatcherPriority.Render);
     }
+#endif
 
+#if MACOS
+    private void DrawWaveCore(SkiaSharp.SKCanvas canvas)
+#else
     private void DrawWaveCore()
+#endif
     {
         if (isDrawing || waveRaws[0] == null)
             return;
@@ -1811,32 +1844,38 @@ public partial class MainWindow : Window
         var width = wavePaintWidth;
         var height = wavePaintHeight;
 
+#if !MACOS
         try { WaveBitmap.Lock(); }
         catch { isDrawing = false; throw; }
+#endif
         try
         {
             var pixelWidth = wavePixelWidth;
             var pixelHeight = wavePixelHeight;
+#if MACOS
+            using var graphics = Graphics.FromCanvas(canvas);
+#else
             using var backBitmap = new Bitmap(pixelWidth, pixelHeight, WaveBitmap.BackBufferStride,
                 PixelFormat.Format32bppArgb, WaveBitmap.BackBuffer);
             using var graphics = Graphics.FromImage(backBitmap);
+#endif
             graphics.SmoothingMode = SmoothingMode.None;
             graphics.PixelOffsetMode = PixelOffsetMode.Default;
             var currentTime = GetTimelinePosition();
 
             // Always opaque: animated chart backgrounds must not show through
             // the timeline. Only the editor's light/dark mode chooses this base.
-            var waveBackground = ((System.Windows.Media.SolidColorBrush)FindResource("WaveBackground")).Color;
+            var waveBackground = ((SolidColorBrush)FindResource("WaveBackground")).Color;
             graphics.Clear(Color.FromArgb(255, waveBackground.R, waveBackground.G, waveBackground.B));
             var waveLevels = waveformBars;
             var step = waveformBarStep;
             if (waveLevels.Length == 0 || !double.IsFinite(step) || step <= 0) return;
             var viewport = CreateWaveViewport(currentTime, pixelWidth / waveRasterScaleX);
             var isLightTheme = ThemeManager.CurrentIsLight;
-            var waveAccent = ((System.Windows.Media.SolidColorBrush)FindResource("WaveAccent")).Color;
+            var waveAccent = ((SolidColorBrush)FindResource("WaveAccent")).Color;
             using var wavePen = new Pen(
                 Color.FromArgb(waveAccent.A, waveAccent.R, waveAccent.G, waveAccent.B),
-                1f);
+                WaveBarPixels);
             var firstSample = Math.Max(0, (int)Math.Floor(viewport.StartTime / step));
             var lastSample = Math.Min(waveLevels.Length - 1, (int)Math.Ceiling(viewport.EndTime / step));
             var waveOffset = Math.Floor(viewport.StartTime * viewport.PixelsPerSecond * waveRasterScaleX + .5);
@@ -1844,7 +1883,7 @@ public partial class MainWindow : Window
             {
                 // Quantize the song-anchored columns and the common translation
                 // separately. Panning must not change the gaps between bars.
-                var x = (float)(Math.Floor(sample * step * viewport.PixelsPerSecond * waveRasterScaleX + .5) - waveOffset);
+                var x = (float)(Math.Floor(sample * step * viewport.PixelsPerSecond * waveRasterScaleX + .5) - waveOffset) + (WaveBarPixels - 1) / 2f;
                 var amplitude = Math.Abs((float)waveLevels[sample]) / 65535f * pixelHeight;
                 graphics.DrawLine(wavePen, x, pixelHeight / 2f - amplitude, x, pixelHeight / 2f + amplitude);
             }
@@ -1856,7 +1895,7 @@ public partial class MainWindow : Window
             EnsureWaveBeatCache(songEnd);
             using var strongBeatPen = new Pen(
                 isLightTheme ? Color.FromArgb(255, 190, 142, 28) : Color.FromArgb(255, 255, 220, 45),
-                1.25f);
+                StrongBeatWidth);
             using var weakBeatPen = new Pen(
                 isLightTheme ? Color.FromArgb(220, 158, 116, 28) : Color.FromArgb(220, 255, 220, 45),
                 1f);
@@ -2126,12 +2165,17 @@ public partial class MainWindow : Window
                 graphics.DrawLine(playhead, playheadX, 15f, playheadX, height - 18f);
             }
             graphics.Flush();
+#if !MACOS
             WaveBitmap.AddDirtyRect(new Int32Rect(0, 0, pixelWidth, pixelHeight));
+#endif
         }
         finally
         {
+#if !MACOS
             WaveBitmap.Unlock();
+#endif
             isDrawing = false;
+#if !MACOS
             var bounds = new Rect(0, 0, wavePixelWidth / waveRasterScaleX, wavePixelHeight / waveRasterScaleY);
             var imageBounds = new Rect(0, 0, WaveBitmap.PixelWidth / waveRasterScaleX, WaveBitmap.PixelHeight / waveRasterScaleY);
             if (MusicWave.Source is not DrawingImage image || image.Drawing.Bounds != bounds ||
@@ -2144,8 +2188,13 @@ public partial class MainWindow : Window
                 drawing.Children.Add(new ImageDrawing(WaveBitmap, imageBounds));
                 MusicWave.Source = new DrawingImage(drawing);
             }
+#endif
         }
     }
+
+#if !MACOS
+    private const float WaveBarPixels = 1f, StrongBeatWidth = 1.25f;
+#endif
 
     private WaveViewport CreateWaveViewport(double currentTime, double width)
     {
@@ -2293,6 +2342,7 @@ public partial class MainWindow : Window
     private static Color DarkWaveColor(Color color) =>
         Color.FromArgb(color.A, color.R * 11 / 20, color.G * 11 / 20, color.B * 11 / 20);
 
+#if !MACOS
     private static readonly Dictionary<(int Color, float Radius), Bitmap> waveRingGlyphs = new();
 
     private static void DrawWaveRing(Graphics graphics, float x, float y, float radius, Color color)
@@ -2304,20 +2354,34 @@ public partial class MainWindow : Window
             glyph = new Bitmap(center * 2 + 1, center * 2 + 1, PixelFormat.Format32bppPArgb);
             using var drawing = Graphics.FromImage(glyph);
             drawing.SmoothingMode = SmoothingMode.AntiAlias;
-            using var outline = new Pen(Color.FromArgb(230, 12, 12, 16), 3.4f);
-            using var body = new Pen(color, 2.5f);
-            using var highlight = new Pen(Color.FromArgb(145, 255, 255, 255), 0.8f);
-            drawing.DrawEllipse(outline, center - radius, center - radius, radius * 2f, radius * 2f);
-            drawing.DrawEllipse(body, center - radius, center - radius, radius * 2f, radius * 2f);
-            drawing.DrawArc(highlight, center - radius + 0.45f, center - radius + 0.45f,
-                radius * 2f - 0.9f, radius * 2f - 0.9f, 205f, 105f);
+            PaintWaveRing(drawing, center, center, radius, color);
             waveRingGlyphs.Add(key, glyph);
         }
         graphics.DrawImageUnscaled(glyph, (int)MathF.Round(x) - glyph.Width / 2,
             (int)MathF.Round(y) - glyph.Height / 2);
     }
+#endif
 
-    private static void DrawWaveDiamond(Graphics graphics, float x, float y, float radius, Color color)
+    private static void PaintWaveRing(Graphics graphics, float x, float y, float radius, Color color)
+    {
+        using var outline = new Pen(Color.FromArgb(230, 12, 12, 16), 3.4f);
+        using var body = new Pen(color, 2.5f);
+        using var highlight = new Pen(Color.FromArgb(145, 255, 255, 255), 0.8f);
+        graphics.DrawEllipse(outline, x - radius, y - radius, radius * 2f, radius * 2f);
+        graphics.DrawEllipse(body, x - radius, y - radius, radius * 2f, radius * 2f);
+        graphics.DrawArc(highlight, x - radius + 0.45f, y - radius + 0.45f,
+            radius * 2f - 0.9f, radius * 2f - 0.9f, 205f, 105f);
+    }
+
+#if !MACOS
+    private static void DrawWaveDiamond(Graphics graphics, float x, float y, float radius, Color color) =>
+        PaintWaveDiamond(graphics, x, y, radius, color);
+
+    private static void DrawWaveStar(Graphics graphics, float x, float y, float radius, Color color, float rotation) =>
+        PaintWaveStar(graphics, x, y, radius, color, rotation);
+#endif
+
+    private static void PaintWaveDiamond(Graphics graphics, float x, float y, float radius, Color color)
     {
         var points = new[]
         {
@@ -2330,7 +2394,7 @@ public partial class MainWindow : Window
         graphics.DrawPolygon(body, points);
     }
 
-    private static void DrawWaveStar(
+    private static void PaintWaveStar(
         Graphics graphics,
         float x,
         float y,
@@ -2501,8 +2565,6 @@ public partial class MainWindow : Window
 
         var fx = dx / length;
         var fy = dy / length;
-        var px = -fy;
-        var py = fx;
         var spacing = 6f;
         using var outline = new Pen(Color.FromArgb(230, 12, 12, 16), 2.8f)
         {
@@ -2519,16 +2581,27 @@ public partial class MainWindow : Window
         {
             var cx = x0 + fx * distance;
             var cy = y0 + fy * distance;
-            var backX = cx - fx * 3.5f;
-            var backY = cy - fy * 3.5f;
-            var left = new PointF(backX + px * 2.4f, backY + py * 2.4f);
-            var right = new PointF(backX - px * 2.4f, backY - py * 2.4f);
-            var tipPoint = new PointF(cx, cy);
-            graphics.DrawLine(outline, left, tipPoint);
-            graphics.DrawLine(outline, right, tipPoint);
-            graphics.DrawLine(body, left, tipPoint);
-            graphics.DrawLine(body, right, tipPoint);
+#if MACOS
+            DrawWaveArrow(graphics, cx, cy, fx, fy, color);
+#else
+            PaintWaveArrow(graphics, outline, body, cx, cy, fx, fy);
+#endif
         }
+    }
+
+    private static void PaintWaveArrow(Graphics graphics, Pen outline, Pen body, float cx, float cy, float fx, float fy)
+    {
+        var px = -fy;
+        var py = fx;
+        var backX = cx - fx * 3.5f;
+        var backY = cy - fy * 3.5f;
+        var left = new PointF(backX + px * 2.4f, backY + py * 2.4f);
+        var right = new PointF(backX - px * 2.4f, backY - py * 2.4f);
+        var tipPoint = new PointF(cx, cy);
+        graphics.DrawLine(outline, left, tipPoint);
+        graphics.DrawLine(outline, right, tipPoint);
+        graphics.DrawLine(body, left, tipPoint);
+        graphics.DrawLine(body, right, tipPoint);
     }
 
     private static int WaveSlideEndPosition(SimaiNote note)
@@ -2775,7 +2848,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            var path = Path.Combine(AppContext.BaseDirectory, "visualedit-error.log");
+            var path = Path.Combine(MajdataCore.AlphaSession.DataFolder(AppContext.BaseDirectory), "visualedit-error.log");
             if (File.Exists(path) && new FileInfo(path).Length > 1_000_000)
                 File.Delete(path);
             File.AppendAllText(path, $"[{DateTime.Now:HH:mm:ss.fff}] {text}\r\n");
@@ -4495,7 +4568,8 @@ public partial class MainWindow : Window
     /// </summary>
     private void ReportViewUnreachable()
     {
-        if (WebControl.IsShuttingDown)
+        // Nobody sees a hidden worker; its controller reports the failed command.
+        if (WebControl.IsShuttingDown || IsBatchWorker)
             return;
         MessageBox.Show(WebControl.LastError ?? GetLocalizedString("PortClear"));
     }
@@ -6187,7 +6261,11 @@ public partial class MainWindow : Window
 
     // Increment when card rendering changes to invalidate old signatures.
     private const int SongDetailRenderScale = 2;
+#if MACOS
+    private const string SongDetailCacheVersion = "v57-mac1";
+#else
     private const string SongDetailCacheVersion = "v57";
+#endif
 
     // Match View note counting; max DXSCORE is total notes multiplied by three.
     private static int CountTotalNotes(Majson majson)
@@ -6298,6 +6376,7 @@ public partial class MainWindow : Window
         return File.Exists(path) ? path : null;
     }
 
+#if !MACOS
     [DllImport("user32.dll")]
     public static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
 
@@ -6309,6 +6388,7 @@ public partial class MainWindow : Window
 
     [DllImport("user32.dll")]
     public static extern bool SwitchToThisWindow(IntPtr hWnd, bool fAltTab);
+#endif
 
     private bool CheckAndStartView()
     {
@@ -6376,6 +6456,7 @@ public partial class MainWindow : Window
         }
     }
 
+#if !MACOS
     private static string? FindMajdataViewExecutable()
     {
         var baseDirectory = AppContext.BaseDirectory;
@@ -6472,6 +6553,7 @@ public partial class MainWindow : Window
         Left = (ScreenWidth - Width + Height) / 2 - 10;
         Top = (ScreenHeight - Height) / 2;
     }
+#endif
 
     private void SwitchFumenOverwriteMode()
     {

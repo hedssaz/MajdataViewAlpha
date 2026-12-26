@@ -47,7 +47,7 @@ public partial class MainWindow
         }
         string AddAsset(string relative)
         {
-            var path = Path.GetFullPath(Path.Combine(folder, relative));
+            var path = Path.GetFullPath(Path.Combine(folder, relative.Replace('\\', '/')));
             if (!path.StartsWith(folder.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 throw new IOException("引用素材不在谱面文件夹内：" + relative);
             if (!File.Exists(path)) throw new FileNotFoundException("找不到引用素材：" + relative, path);
@@ -75,7 +75,7 @@ public partial class MainWindow
                 if (value is not Newtonsoft.Json.Linq.JObject clip) throw new InvalidDataException("剪辑片段无效：" + timeline);
                 var source = clip.Properties().FirstOrDefault(property => property.Name.Equals("SourcePath", StringComparison.OrdinalIgnoreCase))
                     ?? throw new InvalidDataException("剪辑片段缺少 SourcePath：" + timeline);
-                source.Value = AddPortableFile(Path.GetFullPath(Path.Combine(folder, source.Value.ToString())), "media");
+                source.Value = AddPortableFile(Path.GetFullPath(Path.Combine(folder, source.Value.ToString().Replace('\\', '/'))), "media");
             }
             packagedTimeline = project.ToString(Newtonsoft.Json.Formatting.Indented);
         }

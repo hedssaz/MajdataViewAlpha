@@ -1,0 +1,36 @@
+<wpf:Window x:Class="MajdataEdit.NoteDensityWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:wpf="clr-namespace:System.Windows"
+        xmlns:lex="http://wpflocalizeextension.codeplex.com" WindowHeight="301" WindowWidth="884"
+        Background="{DynamicResource WindowBackground}"
+        WindowStartupLocation="CenterOwner">
+    <Grid Margin="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Border Grid.Row="0" BorderBrush="{DynamicResource ButtonsBackground}"
+                BorderThickness="1" CornerRadius="4" ClipToBounds="True">
+            <ScrollViewer x:Name="DensityScroller" HorizontalScrollBarVisibility="Visible"
+                          VerticalScrollBarVisibility="Disabled">
+                <Image x:Name="DensityImage" Stretch="Fill" HorizontalAlignment="Left" Cursor="Hand" />
+            </ScrollViewer>
+        </Border>
+        <WrapPanel Grid.Row="1" Margin="2,7,2,0">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,6"><Rectangle Width="12" Height="12" Fill="#FF5A8C" VerticalAlignment="Center" />
+            <TextBlock Text="{lex:Loc SlideHeadLegend}" Foreground="{DynamicResource ButtonForeground}"
+                       Margin="5,0,14,0" VerticalAlignment="Center" />
+            </StackPanel><StackPanel Orientation="Horizontal" Margin="0,0,0,6"><Rectangle Width="12" Height="12" Fill="#37B6FF" VerticalAlignment="Center" />
+            <TextBlock Text="{lex:Loc SlideBodyLegend}" Foreground="{DynamicResource ButtonForeground}"
+                       Margin="5,0,14,0" VerticalAlignment="Center" />
+            </StackPanel><StackPanel Orientation="Horizontal" Margin="0,0,0,6"><Rectangle Width="12" Height="12" Fill="#FFD23C" VerticalAlignment="Center" />
+            <TextBlock Text="Touch" Foreground="{DynamicResource ButtonForeground}"
+                       Margin="5,0,14,0" VerticalAlignment="Center" />
+            </StackPanel><StackPanel Orientation="Horizontal" Margin="0,0,0,6"><Rectangle Width="18" Height="2" Fill="#63D2FF" VerticalAlignment="Center" />
+            <TextBlock Text="{lex:Loc AudioIntensityLegend}" Foreground="{DynamicResource ButtonForeground}"
+                       Margin="5,0,14,0" VerticalAlignment="Center" />
+            </StackPanel><TextBlock x:Name="SummaryText" Foreground="{DynamicResource HelperForeground}"
+                       Margin="8,0,0,0" VerticalAlignment="Center" />
+        </WrapPanel>
+    </Grid>
+</wpf:Window>

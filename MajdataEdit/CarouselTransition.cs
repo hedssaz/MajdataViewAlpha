@@ -17,7 +17,11 @@ internal static class CarouselTransition
         var dpi = VisualTreeHelper.GetDpi(host);
         var bitmap = new RenderTargetBitmap((int)Math.Ceiling(width * dpi.DpiScaleX), (int)Math.Ceiling(height * dpi.DpiScaleY),
             dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+#if MACOS
+        EditorDecorationBg.RenderSnapshot(bitmap, host);
+#else
         bitmap.Render(host); bitmap.Freeze();
+#endif
         var old = new Image { Source = bitmap, Stretch = Stretch.Fill };
         host.Child = null;
         var stage = new Grid { ClipToBounds = true, Tag = next };
@@ -48,7 +52,7 @@ internal static class CarouselTransition
         else host.Child = null;
         host.Child = new Image { Source = oldSource, Width = current.Width, MaxWidth = current.MaxWidth, Height = current.Height,
             Margin = current.Margin, Stretch = current.Stretch,
-            RenderTransform = new TranslateTransform(current.RenderTransform.Value.OffsetX, 0) };
+            RenderTransform = new TranslateTransform(current.RenderTransform?.Value.OffsetX ?? 0, 0) };
         Replace(host, current, direction);
     }
 }

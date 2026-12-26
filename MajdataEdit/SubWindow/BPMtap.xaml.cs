@@ -12,7 +12,11 @@ public partial class BPMtap : Window
     readonly Func<string?>? trackPath;
     readonly ProgressBar progress = new() { Minimum = 0, Maximum = 1, Height = 5, Margin = new Thickness(0,8,0,8) };
     readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,8,0,8) };
+#if MACOS
+    readonly TableView tempos = new() { Height = 180 };
+#else
     readonly ListView tempos = new() { Height = 180 };
+#endif
     AudioRhythmDetector.Result? detection;
     CancellationTokenSource? cancellation;
 
@@ -24,10 +28,17 @@ public partial class BPMtap : Window
         tempos.SetResourceReference(Control.ForegroundProperty,"ButtonForeground");
         tempos.SetResourceReference(Control.BackgroundProperty,"EditorBackground");
         progress.SetResourceReference(Control.ForegroundProperty,"HelperForeground");
+        var columns = new[] { ("开始", "Start", 60d), ("结束", "End", 60d), ("BPM", "Bpm", 70d), ("可信度", "Confidence", 60d) };
+#if MACOS
+        foreach (var (title, field, width) in columns)
+            tempos.Columns.Add(new TableViewColumn { Header = title, Width = new GridLength(width), Binding = new Binding(field),
+                HeaderTheme = (Avalonia.Styling.ControlTheme)FindResource("TempoHeaderStyle") });
+#else
         var view = new GridView { ColumnHeaderContainerStyle = (Style)FindResource("TempoHeaderStyle") };
-        foreach(var column in new[] { ("开始", "Start", 60d), ("结束", "End", 60d), ("BPM", "Bpm", 70d), ("可信度", "Confidence", 60d) })
+        foreach(var column in columns)
             view.Columns.Add(new GridViewColumn { Header=column.Item1, Width=column.Item3, DisplayMemberBinding=new System.Windows.Data.Binding(column.Item2) });
         tempos.View=view;
+#endif
         var actions=new WrapPanel();
         actions.Children.Add(Action("自动检测 BPM", async () => await Detect()));
         actions.Children.Add(Action("取消", () => cancellation?.Cancel()));

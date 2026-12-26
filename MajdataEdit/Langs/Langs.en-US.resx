@@ -838,7 +838,7 @@ The gesture creates only the Slide path; its duration comes from the editor's du
   <data name="InvalidMediaRange" xml:space="preserve"><value>Enter valid start and end times.</value></data>
   <data name="FfmpegFailed" xml:space="preserve"><value>ffmpeg failed.</value></data>
   <data name="EmptyChart" xml:space="preserve"><value>The current chart is empty.</value></data>
-  <data name="ViewExecutableMissing" xml:space="preserve"><value>MajdataView.exe was not found. Use the complete release package (App\MajdataView), or place MajdataView.exe beside MajdataEdit.exe.</value></data>
+  <data name="ViewExecutableMissing" xml:space="preserve"><value>MajdataView was not found. Use the complete release package, or place MajdataView beside MajdataEdit.</value></data>
   <data name="FoundSyntaxErrors" xml:space="preserve"><value>Found {0} syntax errors</value></data>
   <data name="SoftwareRenderMode" xml:space="preserve"><value>Running in software rendering mode.</value></data>
   <data name="AudioDecodeFailed" xml:space="preserve"><value>Could not decode the MP3/OGG audio. {0}</value></data>
@@ -874,7 +874,7 @@ The gesture creates only the Slide path; its duration comes from the editor's du
   <data name="SoundTouchTip" xml:space="preserve"><value>Affects Touch judgment sounds.</value></data>
   <data name="SoundHanabiTip" xml:space="preserve"><value>Affects fireworks and Touch-Hold loop sounds.</value></data>
   <data name="SoundMineTip" xml:space="preserve"><value>Mine hit-volume multiplier. Effective volume is Mine × the original volume.</value></data>
-  <data name="FfmpegNotFound" xml:space="preserve"><value>ffmpeg.exe was not found. Place it in the program directory or PATH.</value></data>
+  <data name="FfmpegNotFound" xml:space="preserve"><value>ffmpeg was not found. Use the complete release package, or install ffmpeg (on Windows, put it in the program directory or PATH).</value></data>
   <data name="MuriDxUnsupported" xml:space="preserve"><value>The impossibility check does not currently support DX charts.</value></data>
   <data name="MuriUnmeasuredSlide" xml:space="preserve"><value>[NotMeasured] "{0}"({1}L,{2}C) has no measured travel data, so the slide-tail check skipped it.</value></data>
   <data name="UnhandledError" xml:space="preserve"><value>Error</value></data>

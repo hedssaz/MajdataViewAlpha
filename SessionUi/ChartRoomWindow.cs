@@ -186,7 +186,7 @@ public sealed class ChartRoomWindow : Window
     {
         get
         {
-            var folder = new DirectoryInfo(AppContext.BaseDirectory);
+            var folder = new DirectoryInfo(MajdataCore.AlphaSession.DataFolder(AppContext.BaseDirectory));
             var root = folder.Name.Equals("MajdataEdit", StringComparison.OrdinalIgnoreCase) &&
                 folder.Parent?.Name.Equals("App", StringComparison.OrdinalIgnoreCase) == true
                 ? folder.Parent.Parent! : folder;
@@ -413,7 +413,7 @@ public sealed class ChartRoomWindow : Window
     }
     private static void LogRoomError(string stage, Exception error)
     {
-        try { File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "collaboration-error.log"),
+        try { File.AppendAllText(Path.Combine(MajdataCore.AlphaSession.DataFolder(AppContext.BaseDirectory), "collaboration-error.log"),
             $"[{DateTime.Now:O}] {stage}{Environment.NewLine}{error}{Environment.NewLine}"); }
         catch { }
     }

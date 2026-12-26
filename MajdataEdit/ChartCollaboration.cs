@@ -105,7 +105,7 @@ public partial class MainWindow
     {
         try
         {
-            File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "collaboration-error.log"),
+            File.AppendAllText(Path.Combine(MajdataCore.AlphaSession.DataFolder(AppContext.BaseDirectory), "collaboration-error.log"),
                 $"[{DateTime.Now:O}]{Environment.NewLine}{error}{Environment.NewLine}");
         }
         catch { /* Preserve the original room error when logging is unavailable. */ }

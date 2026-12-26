@@ -171,8 +171,17 @@ public sealed class RoomWebSocketGateway : IDisposable
 public sealed class RoomPublicTunnel : IDisposable
 {
     private const string Version = "2026.9.1";
+#if MACOS
+    // The release notes list the digest of the program inside the archive; GitHub lists the archive's.
+    private const string ExpectedDigest = "9a0b19f67dc7a3011bc6b972c7ce06a5fcea8784ac6bd599ffa382ea4aeb5a6e";
+    private const string DownloadDigest = "c27ab8fd0aa489449e3d201eb02f957ef460a13b613662928b1b23394bf1bcfe";
+    private const string Asset = "cloudflared-darwin-arm64.tgz", Extension = "";
+#else
     private const string ExpectedDigest = "2837888cc0f5d58f15b6dc478376de90b4d3ba5241c7947455d1e0a0df429712";
-    private static readonly Uri Download = new($"https://github.com/cloudflare/cloudflared/releases/download/{Version}/cloudflared-windows-amd64.exe");
+    private const string DownloadDigest = ExpectedDigest;
+    private const string Asset = "cloudflared-windows-amd64.exe", Extension = ".exe";
+#endif
+    private static readonly Uri Download = new($"https://github.com/cloudflare/cloudflared/releases/download/{Version}/{Asset}");
     private readonly RoomWebSocketGateway gateway;
     private readonly Process process;
     public string Address { get; }
@@ -211,7 +220,8 @@ public sealed class RoomPublicTunnel : IDisposable
     }
     private static async Task<RoomPublicTunnel> OpenSsh(int roomPort, CancellationToken cancellation = default)
     {
-        var ssh = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "OpenSSH", "ssh.exe");
+        var ssh = OperatingSystem.IsMacOS() ? "/usr/bin/ssh"
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "OpenSSH", "ssh.exe");
         if (!File.Exists(ssh)) throw new FileNotFoundException("系统未提供 OpenSSH 客户端。", ssh);
         var gateway = new RoomWebSocketGateway(roomPort);
         Process? process = null;
@@ -222,10 +232,12 @@ public sealed class RoomPublicTunnel : IDisposable
             var previousHosts = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MajdataAlpha", "Network", "known_hosts");
             var hosts = Path.Combine(folder, "known_hosts");
             if (!File.Exists(hosts) && File.Exists(previousHosts)) File.Copy(previousHosts, hosts);
+            // ssh splits this option at spaces, and "Application Support" contains one.
+            var knownHosts = OperatingSystem.IsMacOS() ? "\"" + hosts + "\"" : hosts;
             var start = new ProcessStartInfo(ssh)
             { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
             foreach (var argument in new[] { "-T", "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes",
-                "-o", "StrictHostKeyChecking=accept-new", "-o", "UserKnownHostsFile=" + Path.Combine(folder, "known_hosts"),
+                "-o", "StrictHostKeyChecking=accept-new", "-o", "UserKnownHostsFile=" + knownHosts,
                 "-o", "ServerAliveInterval=20", "-o", "ServerAliveCountMax=3",
                 "-R", $"80:127.0.0.1:{gateway.Port}", "nokey@localhost.run" }) start.ArgumentList.Add(argument);
             process = Process.Start(start) ?? throw new IOException("无法启动系统 SSH 组件。");
@@ -322,7 +334,7 @@ public sealed class RoomPublicTunnel : IDisposable
     {
         var root = Path.Combine(MajdataCore.AlphaSession.EditorDataRoot, "Cache", "Network");
         Directory.CreateDirectory(root);
-        var file = Path.Combine(root, $"cloudflared-{Version}.exe");
+        var file = Path.Combine(root, $"cloudflared-{Version}{Extension}");
         var previous = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MajdataAlpha", "Network", Path.GetFileName(file));
         if (!File.Exists(file) && File.Exists(previous)) File.Copy(previous, file);
         if (File.Exists(file) && Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file))).Equals(ExpectedDigest, StringComparison.OrdinalIgnoreCase)) return file;
@@ -334,12 +346,33 @@ public sealed class RoomPublicTunnel : IDisposable
             response.EnsureSuccessStatusCode();
             await using (var target = File.Create(temporary)) await response.Content.CopyToAsync(target,cancellation);
             var actual = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(temporary)));
-            if (!actual.Equals(ExpectedDigest, StringComparison.OrdinalIgnoreCase)) throw new IOException("公网连接组件校验失败。");
+            if (!actual.Equals(DownloadDigest, StringComparison.OrdinalIgnoreCase)) throw new IOException("公网连接组件校验失败。");
+#if MACOS
+            ExtractProgram(temporary);
+#endif
             File.Move(temporary, file, true);
             return file;
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }
+#if MACOS
+    // Replaces the checked archive with the single program it contains.
+    private static void ExtractProgram(string archive)
+    {
+        using var program = new MemoryStream();
+        using (var file = File.OpenRead(archive))
+        using (var packed = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionMode.Decompress))
+        using (var tar = new System.Formats.Tar.TarReader(packed))
+        {
+            while (tar.GetNextEntry() is { } entry)
+                if (Path.GetFileName(entry.Name) == "cloudflared") entry.DataStream?.CopyTo(program);
+        }
+        if (!Convert.ToHexString(SHA256.HashData(program.ToArray())).Equals(ExpectedDigest, StringComparison.OrdinalIgnoreCase))
+            throw new IOException("公网连接组件校验失败。");
+        File.WriteAllBytes(archive, program.ToArray());
+        File.SetUnixFileMode(archive, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    }
+#endif
     public void Dispose()
     {
         gateway.Dispose();

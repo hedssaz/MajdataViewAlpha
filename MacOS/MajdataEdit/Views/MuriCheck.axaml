@@ -1,0 +1,65 @@
+<wpf:Window x:Class="MajdataEdit.MuriCheck"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:wpf="clr-namespace:System.Windows"
+        xmlns:lex="http://wpflocalizeextension.codeplex.com"
+        Background="{DynamicResource WindowBackground}" WindowHeight="111" WindowWidth="322.806" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner">
+
+    <Grid Margin="8,5,8,0">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="100*" />
+        </Grid.ColumnDefinitions>
+
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="100*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal">
+            <CheckBox x:Name="MultNote_Checkbox" Margin="0,5,0,0"
+                      IsChecked="True"
+                      FontWeight="Bold" FontSize="13"
+                      Foreground="{DynamicResource ButtonForeground}"
+                      Content="{lex:Loc Key=MultNoteEnable}" />
+            <Label Foreground="{DynamicResource HelperForeground}" Margin="3,3,0,0">
+                <ToolTip.Tip>
+                    <ToolTip>
+                        <StackPanel>
+                            <TextBlock Text="{lex:Loc Key=MultNoteTooltip}" />
+                        </StackPanel>
+                    </ToolTip>
+                </ToolTip.Tip>
+                <TextBlock TextDecorations="Underline" FontSize="10" Text="{lex:Loc Key=WhatsThis}" />
+            </Label>
+        </StackPanel>
+
+        <Label Grid.Row="1" Grid.Column="0"
+               Foreground="{DynamicResource ButtonForeground}"
+               Content="{lex:Loc Key=SlideAccuracy}" />
+        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
+            <TextBox x:Name="SlideAccuracy_TextBox" Text="0.2"
+                     Width="70" Height="18" HorizontalAlignment="Left" VerticalAlignment="Top"
+                     FontSize="12" Margin="5,5,0,0" />
+            <Label Foreground="{DynamicResource HelperForeground}" Margin="3,3,0,0">
+                <ToolTip.Tip>
+                    <ToolTip>
+                        <StackPanel>
+                            <TextBlock Text="{lex:Loc Key=SlideTooltip}" />
+                        </StackPanel>
+                    </ToolTip>
+                </ToolTip.Tip>
+                <TextBlock TextDecorations="Underline" FontSize="10" Text="{lex:Loc Key=WhatsThis}" />
+            </Label>
+        </StackPanel>
+        <Button x:Name="StartCheck_Button" Content="{lex:Loc Key=StartCheck}" Click="StartCheck_Button_Click"
+                Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
+                Width="100" Height="28"
+                Foreground="{DynamicResource ButtonForeground}"
+                Background="{DynamicResource ButtonsBackground}" />
+        <Label Foreground="{DynamicResource MutedForeground}" Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" FontSize="9">powered by Moying</Label>
+    </Grid>
+
+</wpf:Window>

@@ -10,6 +10,8 @@ namespace MajdataEdit;
 
 public partial class MainWindow
 {
+    private static readonly string editorExecutable = Path.Combine(AppContext.BaseDirectory,
+        OperatingSystem.IsMacOS() ? "MajdataEdit" : "MajdataEdit.exe");
     private ChartListPanel? chartListPanel;
     private CancellationTokenSource? chartQueueStop;
     private TaskCompletionSource<bool>? chartQueueStopped;
@@ -119,7 +121,7 @@ public partial class MainWindow
         Process? workerProcess = null;
         try
         {
-            if (FindMajdataViewExecutable() == null) throw new FileNotFoundException("找不到配套 MajdataView.exe，请在完整发布目录中运行。");
+            if (FindMajdataViewExecutable() == null) throw new FileNotFoundException("找不到配套的 MajdataView，请在完整发布目录中运行。");
             CheckAndStartView();
             if (AlphaSession.Current == null) throw new IOException("当前 Edit 没有可用的 View 会话。");
             ToggleStop();
@@ -131,8 +133,8 @@ public partial class MainWindow
             stop.Token.ThrowIfCancellationRequested();
             workerSession = AlphaSession.Create();
             File.WriteAllText(Path.Combine(workerSession.DirectoryPath, "EditorSetting.json"), JsonConvert.SerializeObject(editorSetting));
-            workerProcess = workerSession.StartProcess(Path.Combine(AppContext.BaseDirectory, "MajdataEdit.exe"), false, true, AlphaSession.Current.Id);
-            queueTarget = new(workerSession.Id, workerProcess.Id, workerProcess.StartTime.ToUniversalTime().Ticks);
+            workerProcess = workerSession.StartProcess(editorExecutable, false, true, AlphaSession.Current.Id);
+            queueTarget = new(workerSession.Id, workerProcess.Id, AlphaSession.StartTicks(workerProcess));
             var i = 0;
             while (!stop.IsCancellationRequested)
             {
@@ -272,8 +274,8 @@ public partial class MainWindow
                 progress($"已完成 {completed}/{entries.Length} · 正在导出 {entry.Title}");
                 session = AlphaSession.Create();
                 File.WriteAllText(Path.Combine(session.DirectoryPath, "EditorSetting.json"), settings);
-                using var process = session.StartProcess(Path.Combine(AppContext.BaseDirectory, "MajdataEdit.exe"), false, true);
-                target = new(session.Id, process.Id, process.StartTime.ToUniversalTime().Ticks);
+                using var process = session.StartProcess(editorExecutable, false, true);
+                target = new(session.Id, process.Id, AlphaSession.StartTicks(process));
                 GroupReply reply = new(false, "等待 Edit 启动");
                 var readyBy = DateTime.UtcNow.AddSeconds(120);
                 while (!reply.Ok)

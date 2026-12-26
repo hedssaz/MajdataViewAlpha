@@ -51,6 +51,11 @@ public partial class MainWindow
 
     private Grid CreateEditorPanes(Grid editor)
     {
+#if MACOS
+        // These are recoloured from code.
+        foreach (var surface in new FrameworkElement[] { editor, FumenContent, LevelTextBox, OffsetTextBox }) surface.DropReference(BackgroundProperty);
+        foreach (var text in new FrameworkElement[] { FumenContent, LevelSelector }) text.DropReference(ForegroundProperty);
+#endif
         // MusicWave used to cover this last row through RowSpan. Once moved out,
         // leaving its star height exposes a dark strip above the waveform.
         editor.RowDefinitions[2].Height = new GridLength(0);
@@ -225,15 +230,19 @@ public partial class MainWindow
                 {
                     input.TextAlignment = TextAlignment.Left; input.TextWrapping = TextWrapping.NoWrap;
                     input.HorizontalContentAlignment = HorizontalAlignment.Stretch; input.Padding = new Thickness(2, 0, 2, 0);
+                    // Local values take precedence over style triggers.
+                    input.ClearValue(BackgroundProperty);
+#if MACOS
+                    input.SetResourceReference(TemplateProperty, "MetadataTextBox");
+#else
                     var style = new Style(typeof(TextBox), (Style)FindResource(typeof(TextBox)));
                     var hover = new Trigger { Property = IsMouseOverProperty, Value = true };
                     hover.Setters.Add(new Setter(BackgroundProperty, new DynamicResourceExtension("HoverBackground")));
                     var focus = new Trigger { Property = IsKeyboardFocusWithinProperty, Value = true };
                     focus.Setters.Add(new Setter(BackgroundProperty, new DynamicResourceExtension("ButtonsBackground")));
                     style.Triggers.Add(hover); style.Triggers.Add(focus);
-                    // Local values take precedence over style triggers.
-                    input.ClearValue(BackgroundProperty);
                     style.Setters.Add(new Setter(BackgroundProperty, Brushes.Transparent)); input.Style = style;
+#endif
                 }
             }
             metadata.Children.Add(control);
@@ -247,7 +256,7 @@ public partial class MainWindow
         UnsavedDifficultyFrame.BorderThickness = new Thickness(0);
         UnsavedDifficultyFrame.Background = Brushes.Transparent;
         LevelSelector.VerticalContentAlignment = VerticalAlignment.Center;
-        LevelSelector.Template = (ControlTemplate)FindResource("DifficultySelector");
+        LevelSelector.SetResourceReference(TemplateProperty, "DifficultySelector");
         LevelSelector.SetResourceReference(FontFamilyProperty, "TitleFontFamily");
         LevelSelector.FontSize = 14;
         LevelSelector.FontWeight = FontWeights.Bold;
@@ -389,10 +398,15 @@ public partial class MainWindow
         }
         void AddPlaybackPair(Button main, Button timeline)
         {
-            main.Template = timeline.Template = (ControlTemplate)FindResource("EditorTransportButton");
+            main.SetResourceReference(TemplateProperty, "EditorTransportButton");
+            timeline.SetResourceReference(TemplateProperty, "EditorTransportButton");
+#if MACOS
+            main.SetBinding(IsVisibleProperty, new Binding("!IsVisible") { Source = timeline });
+#else
             var style = new Style(typeof(Button));
             var editing = new DataTrigger { Binding = new Binding(nameof(Visibility)) { Source = timeline }, Value = Visibility.Visible };
             editing.Setters.Add(new Setter(VisibilityProperty, Visibility.Collapsed)); style.Triggers.Add(editing); main.Style = style;
+#endif
             var pair = new Grid { Margin = new Thickness(0, 0, 2, 0) };
             pair.Children.Add(main); pair.Children.Add(timeline); transport.Children.Add(pair);
         }
@@ -401,16 +415,17 @@ public partial class MainWindow
         divider.SetResourceReference(Border.BackgroundProperty, "MenuSeparator"); transport.Children.Add(divider);
         void AddIcon(Button button, string geometry, string tooltip)
         {
-            button.Template = SidebarToggleButton.Template;
+            button.SetResourceReference(TemplateProperty, "SidebarButton");
             button.BorderThickness = new Thickness(0); button.Background = Brushes.Transparent;
-            var icon = new Path { Data = Geometry.Parse(geometry), Width = 16, Height = 16, Stretch = Stretch.Uniform,
+            // A lone horizontal line has no height to stretch by.
+            var icon = new Path { Data = Geometry.Parse(geometry), Width = IconSize(16, 1.6), Height = IconSize(16, 1.6), Stretch = button == WaveViewZoomOut ? Stretch.None : Stretch.Uniform,
                 StrokeThickness = 1.6, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
                 StrokeLineJoin = PenLineJoin.Round };
             icon.SetResourceReference(Shape.StrokeProperty, "ButtonForeground");
             button.Content = icon; button.ToolTip = tooltip;
             System.Windows.Automation.AutomationProperties.SetName(button, tooltip); transport.Children.Add(button);
         }
-        AddIcon(WaveViewZoomOut, "M5,12 L19,12", "缩小波形图");
+        AddIcon(WaveViewZoomOut, OperatingSystem.IsMacOS() ? "M0,7.2 L14.4,7.2" : "M.8,8 L15.2,8", "缩小波形图");
         AddIcon(WaveViewZoomIn, "M5,12 L19,12 M12,5 L12,19", "放大波形图");
         AddIcon(MediaTimelineButton, "M7,6 A2,2 0 1 1 3,6 A2,2 0 1 1 7,6 M7,18 A2,2 0 1 1 3,18 A2,2 0 1 1 7,18 M6.5,7.5 L20,20 M6.5,16.5 L20,4", "剪辑");
         var diagnosticsDivider = new Border { Width = 1, Height = 14, Margin = new Thickness(6, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -430,7 +445,7 @@ public partial class MainWindow
             var caption = new StackPanel { Orientation = Orientation.Horizontal, Height = 18,
                 VerticalAlignment = VerticalAlignment.Center };
             var icon = new Path { Data = Geometry.Parse(diagnosticIcons[diagnosticIndex]),
-                Width = 12, Height = 12, Stretch = Stretch.Uniform, StrokeThickness = 1.3,
+                Width = IconSize(12, 1.3), Height = IconSize(12, 1.3), Stretch = Stretch.Uniform, StrokeThickness = 1.3,
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) };
             icon.SetResourceReference(Shape.StrokeProperty, "ButtonForeground");
             caption.Children.Add(icon);
@@ -471,10 +486,14 @@ public partial class MainWindow
         var clockDivider = new Border { Width = 1, Height = 14, Margin = new Thickness(8, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         clockDivider.SetResourceReference(Border.BackgroundProperty, "MenuSeparator");
         transport.Children.Add(clockDivider); transport.Children.Add(time);
-        transport.MinWidth = 660;
+        // A narrow pane cuts off the right end, not the playback buttons.
+        transport.MinWidth = 660; transport.HorizontalAlignment = HorizontalAlignment.Left;
         footer.Children.Add(transport);
         return footer;
     }
+
+    // WPF fits an outline into its box including the stroke, Avalonia without it.
+    private static double IconSize(double box, double stroke) => OperatingSystem.IsMacOS() ? box - stroke : box;
 
     private void AddPaneButtons(Grid layout)
     {
@@ -562,8 +581,8 @@ public partial class MainWindow
     {
         var button = new Button { Width = 30, Height = 24, HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top, Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0), Padding = new Thickness(6, 4, 6, 4), FocusVisualStyle = null,
-            Template = SidebarToggleButton.Template, ToolTip = tooltip };
+            BorderThickness = new Thickness(0), Padding = new Thickness(6, 4, 6, 4), FocusVisualStyle = null, ToolTip = tooltip };
+        button.SetResourceReference(TemplateProperty, "SidebarButton");
         button.SetResourceReference(ForegroundProperty, "ButtonForeground");
         var icon = new Path { Data = Geometry.Parse(geometry), StrokeThickness = 1.6,
             StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round };
@@ -624,7 +643,11 @@ public partial class MainWindow
             Padding = new Thickness(4, 0, 4, 4), FocusVisualStyle = null };
         chartFilesTree.SetResourceReference(ForegroundProperty, "ButtonForeground");
         chartFilesTree.Resources[SystemColors.ControlBrushKey] = FindResource("WindowBackground");
+#if MACOS
+        chartFilesTree.SetResourceReference(ItemsControl.ItemContainerThemeProperty, "ChartTreeItem");
+#else
         chartFilesTree.ItemContainerStyle = CreateChartTreeStyle();
+#endif
         ScrollViewer.SetHorizontalScrollBarVisibility(chartFilesTree, ScrollBarVisibility.Auto);
         VirtualizingPanel.SetIsVirtualizing(chartFilesTree, true);
         chartFilesTree.SelectedItemChanged += (_, _) => PreviewChartFile();
@@ -661,6 +684,7 @@ public partial class MainWindow
         ShowDetachedSidebarWindow(detachedChartFiles);
     }
 
+#if !MACOS
     private static Style CreateChartTreeStyle()
     {
         var style = new Style(typeof(TreeViewItem));
@@ -688,6 +712,7 @@ public partial class MainWindow
 </ControlTemplate>")));
         return style;
     }
+#endif
 
     private void PreviewChartFile()
     {
@@ -741,7 +766,7 @@ public partial class MainWindow
     private TreeViewItem CreateChartFileItem(string path, bool directory)
     {
         var header = new StackPanel { Orientation = Orientation.Horizontal, Height = 28 };
-        var icon = new Path { Width = 15, Height = 15, Stretch = Stretch.Uniform, StrokeThickness = 1.15,
+        var icon = new Path { Width = IconSize(15, 1.15), Height = IconSize(15, 1.15), Stretch = Stretch.Uniform, StrokeThickness = 1.15,
             VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0),
             Data = Geometry.Parse(directory ? "M1,3 L6,3 L8,5 L15,5 L15,13 L1,13 Z" :
                 IsChartImage(path) ? "M1,1 L15,1 L15,15 L1,15 Z M2,12 L6,7 L10,11 L13,8 L15,10 M10,4 L11,4" :
@@ -755,7 +780,11 @@ public partial class MainWindow
         name.VerticalAlignment = VerticalAlignment.Center;
         header.Children.Add(name);
         var item = new TreeViewItem { Header = header, Tag = path, ToolTip = path,
+#if MACOS
+            Theme = chartFilesTree!.ItemContainerTheme };
+#else
             Style = chartFilesTree!.ItemContainerStyle };
+#endif
         if (!directory)
         {
             var menu = new ContextMenu();

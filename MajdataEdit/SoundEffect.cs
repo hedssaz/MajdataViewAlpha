@@ -55,7 +55,7 @@ public partial class MainWindow
 
     private void ReadSoundEffect()
     {
-        var path = Environment.CurrentDirectory + "/SFX/";
+        var path = AppContext.BaseDirectory + "SFX/";
         answerStream = Bass.BASS_StreamCreateFile(path + "answer.wav", 0L, 0L, BASSFlag.BASS_SAMPLE_FLOAT);
         judgeStream = Bass.BASS_StreamCreateFile(path + "judge.wav", 0L, 0L, BASSFlag.BASS_SAMPLE_FLOAT);
         judgeBreakStream = Bass.BASS_StreamCreateFile(path + "judge_break.wav", 0L, 0L, BASSFlag.BASS_SAMPLE_FLOAT);
@@ -109,11 +109,23 @@ public partial class MainWindow
         }
     }
 
+#if MACOS
+    private static void timeBeginPeriod(int t) { }
+    private static void timeEndPeriod(int t) { }
+    private double soundEffectLatency;
+    // Song time between starting a sound and hearing it: the output latency, plus how far slowed
+    // music runs ahead of the position BASS_FX reports. Fitted to the device's final mix, 0.25x to 2x.
+    private double SoundEffectLead => soundEffectLatency +
+        (GetPlaybackSpeed() is < 1f and var speed ? 0.0084 + 0.031 * (1 - speed) : 0d);
+#else
+    private const double SoundEffectLead = 0.0545; //dont touch this!!!!! this related to delay
+
     [DllImport("winmm")]
     private static extern void timeBeginPeriod(int t);
 
     [DllImport("winmm")]
     private static extern void timeEndPeriod(int t);
+#endif
 
     private volatile bool renderingOffline;
     private void StartSELoop()
@@ -133,6 +145,9 @@ public partial class MainWindow
                 soundEffectWake.WaitOne();
                 if (soundEffectShutdown) break;
                 Bass.BASS_SetDevice(editorAudioDevice);
+#if MACOS
+                soundEffectLatency = Bass.BASS_GetInfo().latency / 1000d;
+#endif
                 timeBeginPeriod(1);
                 try
                 {
@@ -163,7 +178,7 @@ public partial class MainWindow
             if (schedule == null || schedule.Count == 0) return;
             var nearestTime = schedule[0].time;
             //Console.WriteLine(nearestTime - currentTime);
-            if (nearestTime - currentTime <= 0.0545) //dont touch this!!!!! this related to delay
+            if (nearestTime - currentTime <= SoundEffectLead)
             {
                 var se = schedule[0];
                 schedule.RemoveAt(0);
@@ -626,7 +641,11 @@ public partial class MainWindow
     private void renderSoundEffect(double delaySeconds, bool includeMusic = true, MediaRange? range = null)
     {
         // TODO: Make this asynchronous and add a prompt window.
-        var path = Environment.CurrentDirectory + "/SFX";
+        var path = AppContext.BaseDirectory + "SFX";
+#if MACOS
+        var tempPath = Path.GetDirectoryName(MajdataCore.AlphaSession.ChartWorkFile(maidataDir, "out.wav"))!;
+        var converterPath = MajdataMac.Ffmpeg.Find();
+#else
         var tempPath = GetViewerWorkingDirectory();
 
         var pathEnv = new List<string>
@@ -639,9 +658,9 @@ public partial class MainWindow
         var systemPath = Environment.GetEnvironmentVariable("PATH");
         if (!string.IsNullOrWhiteSpace(systemPath))
             pathEnv.AddRange(systemPath.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries));
-        var converterPath = pathEnv.FirstOrDefault(scanPath =>
-            !string.IsNullOrWhiteSpace(scanPath) &&
-            File.Exists(Path.Combine(scanPath, "ffmpeg.exe")));
+        var converterPath = pathEnv.Where(scanPath => !string.IsNullOrWhiteSpace(scanPath))
+            .Select(scanPath => Path.Combine(scanPath, "ffmpeg.exe")).FirstOrDefault(File.Exists);
+#endif
 
         var throwErrorOnMismatch = string.IsNullOrEmpty(converterPath);
 
@@ -1141,9 +1160,9 @@ public partial class MainWindow
             }
         }
 
-        public void Reassign(string FFMpegDirectory, string NewDirectory, string Filename, int NewFrequency)
+        public void Reassign(string FFMpegPath, string NewDirectory, string Filename, int NewFrequency)
         {
-            if (FFMpegDirectory.Length == 0)
+            if (FFMpegPath.Length == 0)
                 return;
 
             Func<string, string> NormalizePath = path =>
@@ -1155,18 +1174,15 @@ public partial class MainWindow
             var OriginalPath = FilePath;
             FilePath = NewDirectory + "/" + Filename;
 
-            var args = string.Format(
-                "-loglevel 24 -y -i \"{0}\" -ac 2 -ar {2} \"{1}\"",
-                NormalizePath(OriginalPath),
-                NormalizePath(FilePath),
-                NewFrequency
-            );
-            var startInfo = new ProcessStartInfo(FFMpegDirectory + "/ffmpeg.exe", args)
+            var startInfo = new ProcessStartInfo(FFMpegPath)
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardError = true
             };
+            foreach (var argument in new[] { "-nostdin", "-loglevel", "24", "-y", "-i", NormalizePath(OriginalPath),
+                         "-ac", "2", "-ar", NewFrequency.ToString(), NormalizePath(FilePath) })
+                startInfo.ArgumentList.Add(argument);
             var proc = Process.Start(startInfo)!;
             proc.WaitForExit();
             if (proc.ExitCode != 0)

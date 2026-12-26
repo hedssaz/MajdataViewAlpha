@@ -1,0 +1,72 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <RuntimeIdentifier>osx-arm64</RuntimeIdentifier>
+        <SelfContained>false</SelfContained>
+        <AssemblyName>MajdataEdit</AssemblyName>
+        <RootNamespace>MajdataEdit</RootNamespace>
+        <DefineConstants>$(DefineConstants);MAJDATA_EDIT;MACOS</DefineConstants>
+        <LangVersion>14</LangVersion>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+        <SatelliteResourceLanguages>en-US;ja;zh-CN</SatelliteResourceLanguages>
+        <Version>0.6.2</Version>
+        <Authors>Jian04</Authors>
+        <Copyright>Copyright © 2021</Copyright>
+        <RepoRoot>$(MSBuildThisFileDirectory)../../</RepoRoot>
+        <EditRoot>$(RepoRoot)MajdataEdit/</EditRoot>
+        <!-- Unsigned third-party binaries; override with -p:BassDirectory=... on another machine. -->
+        <BassDirectory Condition="'$(BassDirectory)' == ''">/Applications/MajdataPlay.app/Contents/PlugIns/</BassDirectory>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+        <PackageReference Include="Avalonia.Skia" Version="12.2.2" />
+        <PackageReference Include="Avalonia.Themes.Simple" Version="12.2.2" />
+        <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
+        <PackageReference Include="SkiaSharp" Version="3.119.4" />
+        <PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="3.119.4" />
+        <PackageReference Include="SIPSorcery" Version="10.0.17" />
+        <PackageReference Include="radio42.Bass.Net.core" Version="2.4.17.5" />
+        <PackageReference Include="DiscordRichPresence" Version="1.2.1.24" />
+        <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+        <PackageReference Include="Semver" Version="2.3.0" />
+        <PackageReference Include="TagLibSharp" Version="2.3.0" />
+    </ItemGroup>
+    <ItemGroup>
+        <Compile Include="../Compat/Drawing/*.cs" Link="Compat/Drawing/%(Filename)%(Extension)" />
+        <Compile Include="../Compat/Wpf/*.cs" Link="Compat/Wpf/%(Filename)%(Extension)" />
+        <!-- The onset tools and the paired entrance animation are not part of the macOS editor. -->
+        <Compile Include="$(EditRoot)**/*.cs" LinkBase="Editor"
+                 Exclude="$(EditRoot)bin/**;$(EditRoot)obj/**;$(EditRoot)tools/**;$(EditRoot)**/._*;$(EditRoot)Properties/**;$(EditRoot)Langs/**;$(EditRoot)App.xaml.cs;$(EditRoot)StartupPresentation.cs;$(EditRoot)AutoOnsetRunner.cs;$(EditRoot)MainWindow.AutoOnset.cs;$(EditRoot)SubWindow/AutoOnsetWindow.xaml.cs" />
+        <Compile Include="$(RepoRoot)SessionUi/*.cs" LinkBase="Sessions" Exclude="$(RepoRoot)SessionUi/._*" />
+        <Compile Include="$(RepoRoot)Collaboration/*.cs" LinkBase="Collaboration" Exclude="$(RepoRoot)Collaboration/._*" />
+        <Compile Include="$(RepoRoot)Assets/MajdataCore/**/*.cs" LinkBase="MajdataCore" Exclude="$(RepoRoot)Assets/MajdataCore/**/._*" />
+        <Compile Include="$(RepoRoot)Assets/Scripts/SvController.cs" Link="Editor/MonitorScroll.cs" />
+        <EmbeddedResource Include="$(EditRoot)Langs/*.resx" Exclude="$(EditRoot)Langs/._*" Link="Langs/%(Filename)%(Extension)" />
+        <AvaloniaResource Include="$(EditRoot)Image/**/*.png;$(EditRoot)Image/**/*.jpg" Exclude="$(EditRoot)**/._*" Link="Image/%(RecursiveDir)%(Filename)%(Extension)" />
+        <AvaloniaResource Include="$(EditRoot)bear-3.ico" Link="bear-3.ico" />
+    </ItemGroup>
+    <ItemGroup>
+        <Content Include="$(EditRoot)SFX/**" Exclude="$(EditRoot)**/._*" Link="SFX/%(RecursiveDir)%(Filename)%(Extension)" />
+        <Content Include="$(EditRoot)Themes/**/*.json;$(EditRoot)Themes/**/*.png;$(EditRoot)Themes/**/*.jpg" Exclude="$(EditRoot)**/._*"
+                 Link="Themes/%(RecursiveDir)%(Filename)%(Extension)" />
+        <Content Include="$(EditRoot)EditorSetting.json;$(EditRoot)slide_time.json" Link="%(Filename)%(Extension)" />
+        <Content Include="$(EditRoot)LICENSE" Link="LICENSE_MajdataEdit" />
+        <Content Include="$(RepoRoot)Assets/Resources/SongDetailTemplates/dx/Dx*Base.png;$(RepoRoot)Assets/Resources/SongDetailTemplates/dx/Dx*Overlay.png" Exclude="$(RepoRoot)Assets/**/._*"
+                 Link="Resources/SongDetailTemplates/dx/%(Filename)%(Extension)" />
+        <Content Include="$(RepoRoot)Assets/SongDetailParts/*.png" Exclude="$(RepoRoot)Assets/**/._*" Link="Assets/SongDetailParts/%(Filename)%(Extension)" />
+        <Content Include="$(RepoRoot)Fonts/**" Exclude="$(RepoRoot)Fonts/**/._*;$(RepoRoot)Fonts/**/.DS_Store" Link="Fonts/%(RecursiveDir)%(Filename)%(Extension)" />
+        <Content Include="$(RepoRoot)Skin/**/*.png" Exclude="$(RepoRoot)Skin/**/._*" Link="Skin/%(RecursiveDir)%(Filename)%(Extension)" />
+        <!-- The checker's own sources; the rest of that folder is a Windows Python runtime. -->
+        <Content Include="$(EditRoot)tools/MaiMuriDX/lib/*.py;$(EditRoot)tools/MaiMuriDX/lib/config.json;$(EditRoot)tools/MaiMuriDX/lib/LICENSE.txt"
+                 Exclude="$(EditRoot)tools/**/._*;$(EditRoot)tools/**/*.pyc" Link="tools/MaiMuriDX/lib/%(Filename)%(Extension)" />
+        <Content Include="$(EditRoot)tools/MaiMuriDX/lib/svg/**" Exclude="$(EditRoot)tools/**/._*;$(EditRoot)tools/**/*.pyc"
+                 Link="tools/MaiMuriDX/lib/svg/%(RecursiveDir)%(Filename)%(Extension)" />
+        <Content Update="@(Content)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+        <Content Include="$(BassDirectory)libbass.dylib;$(BassDirectory)libbass_fx.dylib" Link="%(Filename)%(Extension)"
+                 Condition="Exists('$(BassDirectory)libbass.dylib')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+</Project>

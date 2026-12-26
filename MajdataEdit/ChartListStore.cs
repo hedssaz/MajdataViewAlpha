@@ -13,13 +13,17 @@ internal static class ChartListStore
 #if CHART_LIST_TESTS
         Environment.GetEnvironmentVariable("CHART_LIST_TEST_FILE")!;
 #else
-        Path.Combine(AppContext.BaseDirectory, "ChartList.json");
+        Path.Combine(MajdataCore.AlphaSession.DataFolder(AppContext.BaseDirectory), "ChartList.json");
 #endif
     internal static string InstallRoot
     {
         get
         {
+#if CHART_LIST_TESTS
             var folder = new DirectoryInfo(AppContext.BaseDirectory);
+#else
+            var folder = new DirectoryInfo(MajdataCore.AlphaSession.DataFolder(AppContext.BaseDirectory));
+#endif
             return folder.Name.Equals("MajdataEdit", StringComparison.OrdinalIgnoreCase) && folder.Parent?.Name.Equals("App", StringComparison.OrdinalIgnoreCase) == true
                 ? folder.Parent.Parent!.FullName : folder.FullName;
         }
@@ -76,16 +80,22 @@ internal static class ChartListStore
         string.Equals(a.Folder, b.Folder, StringComparison.OrdinalIgnoreCase);
     internal static void Update(Action<List<ChartListEntry>> change)
     {
+#if MACOS
+        // "Local" mutexes are per login session on Unix, and every app started from Finder has its own.
+        MajdataCore.MacSystem.WithFileLock(FilePath + ".lock", () => { Apply(change); return true; });
+#else
         using var mutex = new Mutex(false, "Local\\MajdataAlpha.ChartList");
         try { mutex.WaitOne(); } catch (AbandonedMutexException) { }
-        try
-        {
-            var entries = Read(); change(entries);
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath + ".tmp", JsonConvert.SerializeObject(entries, Formatting.Indented));
-            File.Move(FilePath + ".tmp", FilePath, true);
-        }
+        try { Apply(change); }
         finally { mutex.ReleaseMutex(); }
+#endif
+    }
+    private static void Apply(Action<List<ChartListEntry>> change)
+    {
+        var entries = Read(); change(entries);
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath + ".tmp", JsonConvert.SerializeObject(entries, Formatting.Indented));
+        File.Move(FilePath + ".tmp", FilePath, true);
     }
     internal static void Add(IEnumerable<ChartListEntry> entries) => Update(list =>
     {

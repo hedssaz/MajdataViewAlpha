@@ -14,7 +14,9 @@ internal sealed class MediaTimelineClip
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public MediaTrackKind Track { get; set; }
     public int TrackIndex { get; set; }
-    public string SourcePath { get; set; } = "";
+    private string sourcePath = "";
+    // Charts saved on Windows hold backslashes, which are not separators on other systems.
+    public string SourcePath { get => sourcePath; set => sourcePath = (value ?? "").Replace('\\', Path.DirectorySeparatorChar); }
     public string Name { get; set; } = "";
     public double TimelineStart { get; set; }
     public double SourceOffset { get; set; }

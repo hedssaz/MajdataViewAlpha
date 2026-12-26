@@ -29,6 +29,9 @@ internal sealed class MajnetPanel : Window
     private readonly Dictionary<string, (Button Open, Button Preview)> localActions = new();
     private readonly Button download = SessionTheme.Button("下载已选（0）");
     private readonly ProgressBar downloadProgress = new() { Minimum = 0, Maximum = 100, Height = 6, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 6, 0, 6) };
+    // The characters Windows forbids, on every platform: a song keeps one folder name and can be copied anywhere.
+    private static readonly char[] invalidNameCharacters =
+        Enumerable.Range(0, 32).Select(code => (char)code).Concat("\"<>|:*?\\/").ToArray();
     private int page;
     private bool downloading, closed, loading, hasMore = true;
     private string activeQuery = "", activeSort = "";
@@ -56,7 +59,9 @@ internal sealed class MajnetPanel : Window
         selectionRow.Children.Add(all); selectionRow.Children.Add(clear); top.Children.Add(selectionRow);
         var bottom = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
         DockPanel.SetDock(bottom, Dock.Bottom); root.Children.Add(bottom);
-        destination.Text = Path.Combine(ChartListStore.InstallRoot, "Downloads");
+        destination.Text = OperatingSystem.IsMacOS()
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "MajdataAlpha")
+            : Path.Combine(ChartListStore.InstallRoot, "Downloads");
         SessionTheme.Input(destination); destination.ToolTip = "下载目录";
         destination.Margin = new Thickness(0, 0, 0, 6); bottom.Children.Add(destination);
         bottom.Children.Add(downloadProgress);
@@ -156,7 +161,7 @@ internal sealed class MajnetPanel : Window
     }
     private static string ChartFolderName(JObject chart, string id)
     {
-        var name = string.Concat(((string?)chart["title"] ?? "Chart").Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim().TrimEnd('.');
+        var name = string.Concat(((string?)chart["title"] ?? "Chart").Select(c => invalidNameCharacters.Contains(c) ? '_' : c)).Trim().TrimEnd('.');
         if (name.Length > 70) name = name[..70];
         return name + "_" + id;
     }
@@ -186,7 +191,7 @@ internal sealed class MajnetPanel : Window
                 stop.Token.ThrowIfCancellationRequested();
                 var id = (string?)chart["id"] ?? "";
                 if (!Guid.TryParse(id, out _)) continue;
-                var name = string.Concat(((string?)chart["title"] ?? "Chart").Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim().TrimEnd('.');
+                var name = string.Concat(((string?)chart["title"] ?? "Chart").Select(c => invalidNameCharacters.Contains(c) ? '_' : c)).Trim().TrimEnd('.');
                 if (name.Length > 70) name = name[..70];
                 var final = Path.Combine(root, ChartFolderName(chart, id));
                 if (Directory.Exists(final))

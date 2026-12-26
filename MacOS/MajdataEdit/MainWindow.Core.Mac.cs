@@ -1,0 +1,124 @@
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows;
+using MajdataCore;
+using Color = System.Drawing.Color;
+using Pen = System.Drawing.Pen;
+using Size = Avalonia.Size;
+
+namespace MajdataEdit;
+
+public partial class MainWindow
+{
+    // Settings files written on Windows, the bundled one included, store its defaults explicitly.
+    // Command+Shift+Z is redo here, and Mac keyboards have no Insert key.
+    private static void ReplaceWindowsShortcuts(EditorSetting settings)
+    {
+        var defaults = new EditorSetting();
+        if (settings.SendViewerKey.Equals("Ctrl+Shift+Z", StringComparison.OrdinalIgnoreCase)) settings.SendViewerKey = defaults.SendViewerKey;
+        if (settings.OverwriteKey.Equals("Insert", StringComparison.OrdinalIgnoreCase)) settings.OverwriteKey = defaults.OverwriteKey;
+    }
+
+    // For development: --open-chart <folder> opens that chart instead of the last one and skips
+    // the recovery prompt.
+    private static string? ChartArgument
+    {
+        get
+        {
+            var arguments = Environment.GetCommandLineArgs();
+            var index = Array.IndexOf(arguments, "--open-chart");
+            return index >= 0 && index + 1 < arguments.Length ? System.IO.Path.GetFullPath(arguments[index + 1]) : null;
+        }
+    }
+
+    #region Waveform
+
+    // A bar keeps its Windows width of one unscaled pixel. Lines are not antialiased, so only a
+    // whole number of physical pixels keeps the same width while the waveform scrolls.
+    private float WaveBarPixels => MathF.Max(1f, MathF.Round((float)waveRasterScaleX));
+    private float StrongBeatWidth => MathF.Max(1f, MathF.Round(1.25f * (float)waveRasterScaleX, MidpointRounding.AwayFromZero)) / (float)waveRasterScaleX;
+
+    private static void DrawWaveRing(Graphics graphics, float x, float y, float radius, Color color) =>
+        graphics.DrawGlyph(new('o', color.ToArgb(), radius), x, y, static (glyph, key) =>
+            PaintWaveRing(glyph, 0, 0, key.Radius, Color.FromArgb(key.Color)));
+
+    private static void DrawWaveDiamond(Graphics graphics, float x, float y, float radius, Color color) =>
+        graphics.DrawGlyph(new('d', color.ToArgb(), radius), x, y, static (glyph, key) =>
+            PaintWaveDiamond(glyph, 0, 0, key.Radius, Color.FromArgb(key.Color)));
+
+    private static void DrawWaveStar(Graphics graphics, float x, float y, float radius, Color color, float rotation) =>
+        graphics.DrawGlyph(new('s', color.ToArgb(), radius, WaveGlyph.Turns(rotation)), x, y, static (glyph, key) =>
+            PaintWaveStar(glyph, 0, 0, key.Radius, Color.FromArgb(key.Color), key.Angle));
+
+    private static void DrawWaveArrow(Graphics graphics, float x, float y, float directionX, float directionY, Color color)
+    {
+        const float reach = 4.3f;
+        graphics.DrawGlyph(new('>', color.ToArgb(), reach, WaveGlyph.Turns(MathF.Atan2(directionY, directionX))), x, y, static (glyph, key) =>
+        {
+            using var outline = new Pen(Color.FromArgb(230, 12, 12, 16), 2.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+            using var body = new Pen(Color.FromArgb(key.Color), 2.15f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+            PaintWaveArrow(glyph, outline, body, 0, 0, MathF.Cos(key.Angle), MathF.Sin(key.Angle));
+        });
+    }
+
+    private void DrawWave()
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            if (Interlocked.Exchange(ref waveRedrawQueued, 1) == 0)
+                Dispatcher.Post(() => { Interlocked.Exchange(ref waveRedrawQueued, 0); DrawWave(); }, Avalonia.Threading.DispatcherPriority.Render);
+            return;
+        }
+        QueueNoteMonitorRefresh();
+        if (waveRaws[0] == null) return;
+        // The renderer calls DrawWaveCore at most once per display refresh, however often this runs.
+        MusicWave.Source ??= WaveBitmap ??= new MajdataMac.WaveSurface(MeasureWave, DrawWaveCore);
+        MusicWave.InvalidateVisual();
+    }
+
+    private PixelSize MeasureWave()
+    {
+        InitWave();
+        return new PixelSize(wavePixelWidth, wavePixelHeight);
+    }
+
+    #endregion
+
+    #region View window
+
+    private static string? FindMajdataViewExecutable() => ViewApp.Executable;
+
+    private void InternalSwitchWindow(bool moveToPlace = true)
+    {
+        if (AlphaSession.Current is not { } session) return;
+        ViewApp.Activate(session);
+        if (moveToPlace) InternalMoveWindow();
+    }
+
+    // Puts View to the left of Edit, as tall as Edit and with a square picture.
+    private void InternalMoveWindow()
+    {
+        // Never resize View while recording; changing frame dimensions breaks the ffmpeg pipe.
+        if (lastEditorState == EditorControlMethod.Record || AlphaSession.Current is not { } session || Native is not { } window) return;
+        var frame = window.FrameSize ?? window.ClientSize;
+        var titleBar = ViewApp.Read(session) is { } view ? view.Frame.Height - view.Content.Height : frame.Height - window.ClientSize.Height;
+        var side = frame.Height - titleBar;
+        // On a small display View gives way instead of leaving the screen.
+        const double smallest = 320;
+        if (window.Screens.ScreenFromWindow(window) is { } screen && Left - screen.WorkingArea.X is >= smallest and var room)
+            side = Math.Min(side, room);
+        ViewApp.SetContent(session, new Rect(Left - side, Top, side, side));
+    }
+
+    // Centres Edit together with the View that InternalMoveWindow puts beside it.
+    private void SetWindowGoldenPosition()
+    {
+        var area = SystemParameters.WorkArea;
+        var frame = Native?.FrameSize ?? new Size(Width, Height);
+        var view = Height;
+        Left = Math.Max(area.X, Math.Min(area.X + (area.Width - view - frame.Width) / 2 + view, area.Right - frame.Width));
+        Top = Math.Max(area.Y, area.Y + (area.Height - frame.Height) / 2);
+    }
+
+    #endregion
+}
