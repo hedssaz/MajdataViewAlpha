@@ -204,6 +204,8 @@ namespace MajdataCore
             if (!Directory.Exists(Root)) return result;
             foreach (var dir in Directory.GetDirectories(Root))
             {
+                // RoomCache and RecordBatches live beside the sessions.
+                if (!Guid.TryParseExact(Path.GetFileName(dir), "N", out _)) continue;
                 try
                 {
                     var item = Read(Path.GetFileName(dir));

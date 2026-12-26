@@ -98,7 +98,7 @@ namespace System.Windows
             native!.Closed += (_, _) => frame.Continue = false;
             inDialog = true;
             if (owner is { IsVisible: true }) _ = native.ShowDialog(owner); else native.Show();
-            Avalonia.Threading.Dispatcher.UIThread.PushFrame(frame);
+            MajdataMac.Compat.MainLoop.Run(frame);
             inDialog = false;
             return dialogResult ?? false;
         }
@@ -159,12 +159,21 @@ namespace System.Windows
             {
                 closing = true;
                 var request = new CancelEventArgs(e.Cancel);
-                OnClosing(request);
+                // Avalonia closes a window whose handler failed. WPF keeps it, with what is unsaved in it.
+                try { OnClosing(request); }
+                catch (Exception error) { request.Cancel = true; MajdataMac.Compat.MainLoop.Report(error); }
                 e.Cancel = request.Cancel;
                 CloseAccepted = !request.Cancel;
                 closing = false;
             };
-            native.Closed += (_, _) => { closed = true; open.Remove(this); OnClosed(EventArgs.Empty); };
+            native.Closed += (_, _) =>
+            {
+                closed = true;
+                open.Remove(this);
+                // Otherwise Avalonia would not notice that its main window or dialog is gone.
+                try { OnClosed(EventArgs.Empty); }
+                catch (Exception error) { MajdataMac.Compat.MainLoop.Report(error); }
+            };
             native.PositionChanged += (_, _) => LocationChanged?.Invoke(this, EventArgs.Empty);
             native.Activated += (_, _) => Activated?.Invoke(this, EventArgs.Empty);
             native.Deactivated += (_, _) => Deactivated?.Invoke(this, EventArgs.Empty);

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -64,7 +65,7 @@ internal static class Program
         AppBuilder.Configure<TestApp>().UseSkia().UseHarfBuzz().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
             .SetupWithLifetime(lifetime);
         foreach (var test in new Action[] { Mouse, Order, Capture, Toggle, Visible, KeyRoutes, Shortcuts, Animations, KeyFrames, Resources, Localisation,
-                     HostedPages, NativeWindows, Dispatching, HiddenElements, Properties, Images, Fonts, Editor, Screen })
+                     HostedPages, NativeWindows, FailingHandlers, Dispatching, HiddenElements, Properties, Images, Fonts, Editor, EditorClicks, DocumentSwitch, WindowGroups, Screen })
         {
             Console.WriteLine("-- " + test.Method.Name);
             test();
@@ -398,6 +399,39 @@ internal static class Program
         }
     }
 
+    private static void FailingHandlers()
+    {
+        var seen = "";
+        Avalonia.Threading.DispatcherUnhandledExceptionEventHandler report = (_, e) => { seen += e.Exception.Message; e.Handled = true; };
+        UI.UIThread.UnhandledException += report;
+
+        var window = new Window { Content = new TextBlock() };
+        CancelEventHandler refuse = (_, _) => throw new IOException("c");
+        window.Closing += refuse; window.Closed += (_, _) => throw new IOException("x");
+        window.Show(); Pump();
+        window.Close(); Pump();
+        Check("a failed Closing handler keeps the window", (seen, window.Native!.IsVisible), ("c", true));
+        window.Closing -= refuse; window.Close(); Pump();
+        Check("a failed Closed handler does not", (seen, window.Native.IsVisible), ("cx", false));
+
+        seen = "";
+        var dialog = new Window { Content = new TextBlock() };
+        dialog.Loaded += (_, _) => dialog.Close(); dialog.Closed += (_, _) => throw new IOException("d");
+        using (Avalonia.Threading.DispatcherTimer.Run(() => { AvaloniaHeadlessPlatform.ForceRenderTimerTick(); return true; }, TimeSpan.FromMilliseconds(5)))
+            Check("a dialog with a failed Closed handler returns", (dialog.ShowDialog(), seen), ((bool?)false, "d"));
+
+        // An error from a native callback leaves the loop without having passed the dispatcher.
+        seen = "";
+        Avalonia.Threading.DispatcherUnhandledExceptionFilterEventHandler bypass = null!;
+        bypass = (_, e) => { UI.UIThread.UnhandledExceptionFilter -= bypass; e.RequestCatch = false; e.Exception.Data.Clear(); };
+        var frame = new Avalonia.Threading.DispatcherFrame();
+        UI.UIThread.Post(() => { UI.UIThread.UnhandledExceptionFilter += bypass; throw new IOException("n"); });
+        UI.UIThread.Post(() => { seen += "+"; frame.Continue = false; }, Avalonia.Threading.DispatcherPriority.Background);
+        MajdataMac.Compat.MainLoop.Run(frame);
+        Check("the loop reports it and goes on", seen, "n+");
+        UI.UIThread.UnhandledException -= report;
+    }
+
     private static void Dispatching()
     {
         var log = "";
@@ -513,6 +547,99 @@ internal static class Program
         page.Native!.KeyPress(Key.F, RawInputModifiers.Meta, PhysicalKey.F, "f"); Pump();
         Check("built-in search is gone", editor.SearchPanel is null or { IsOpened: false });
         page.Close(); Pump();
+    }
+
+    private static void EditorClicks()
+    {
+        var editor = new TextEditor { FontSize = 13, Background = Brushes.Black, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var other = new TextBox();
+        DockPanel.SetDock(other, Dock.Bottom);
+        // Edit's scroll viewer aligns its content, which the simple theme's does not.
+        var panel = new DockPanel { Children = { other, editor } };
+        panel.Resources[typeof(ScrollViewer)] = new Avalonia.Styling.ControlTheme(typeof(ScrollViewer)) { Setters = { new Avalonia.Styling.Setter(
+            Control.TemplateProperty, new FuncControlTemplate<ScrollViewer>((viewer, names) => new ScrollContentPresenter
+            {
+                Name = "PART_ContentPresenter", [!ContentPresenter.HorizontalContentAlignmentProperty] = viewer[!ContentControl.HorizontalContentAlignmentProperty]
+            }.RegisterInNameScope(names))) } };
+        var window = Host(panel, 400, 300);
+        window.Activate();
+        bool Click(double x, double y)
+        {
+            other.Focus();
+            Thread.Sleep(5);
+            window.MouseDown(new Point(x, y), Avalonia.Input.MouseButton.Left); window.MouseUp(new Point(x, y), Avalonia.Input.MouseButton.Left);
+            return editor.TextArea.IsFocused;
+        }
+        Check("the text area fills the editor", editor.TextArea.Bounds.Width >= 380);
+        Check("an empty document can be clicked", Click(300, 150));
+        editor.Text = "1,2,\n3,4,5,\n6,"; Pump();
+        Check("right of the text", (Click(350, 25), editor.CaretOffset), (true, 11));
+        Check("below the last line", Click(350, 200));
+        editor.CaretOffset = 0;
+        window.MouseDown(new Point(350, 25), Avalonia.Input.MouseButton.Left); window.MouseMove(new Point(1, 5)); window.MouseUp(new Point(1, 5), Avalonia.Input.MouseButton.Left);
+        Check("selecting from beside the text", editor.SelectedText, "1,2,\n3,4,5,");
+        editor.WordWrap = true; Pump();
+        Check("with word wrap", (Click(350, 25), editor.CaretOffset), (true, 11));
+        other.Focus(); editor.Focus();
+        Check("Focus reaches the text area", editor.TextArea.IsFocused);
+        window.Close();
+    }
+
+    private static void DocumentSwitch()
+    {
+        var editor = new TextEditor { FontSize = 13, WordWrap = false };
+        MajdataEdit.Editor.PreeditText.Attach(editor.TextArea);
+        var window = Host(editor, 400, 120);
+        var request = new Avalonia.Input.TextInput.TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+        editor.TextArea.RaiseEvent(request);
+        var client = request.Client!;
+        // macOS reads all three as soon as one of them changes.
+        var around = ""; var reads = 0;
+        void Read(object? sender, EventArgs e) { reads++; around = client.SurroundingText + "|" + client.Selection.Start + "|" + (client.CursorRectangle.Height > 0); }
+        client.SurroundingTextChanged += Read; client.SelectionChanged += Read; client.CursorRectangleChanged += Read;
+
+        var lengthy = new TextDocument(string.Join("\n", Enumerable.Range(1, 31).Select(line => $"line {line}")));
+        var brief = new TextDocument("one\ntwo");
+        void ToTheEnd() { editor.Document = lengthy; Pump(); editor.CaretOffset = lengthy.TextLength; editor.ScrollToEnd(); Pump(); }
+        ToTheEnd();
+        Check("caret in the last line", (around, editor.VerticalOffset > 0), ("line 31|7|True", true));
+        reads = 0; editor.Document = brief; Pump();
+        Check("a shorter document", (editor.CaretOffset, around, reads > 0), (0, "one|0|True", true));
+        ToTheEnd(); client.SetPreeditText("ni"); Pump(); editor.Document = brief; Pump();
+        Check("while composing", around, "one|0|True");
+        ToTheEnd(); editor.SelectAll(); editor.Document = brief; Pump(); Check("with everything selected", around, "one|0|True");
+        ToTheEnd(); editor.Document = new TextDocument(); Pump(); Check("an empty document", around, "|0|True");
+        ToTheEnd(); editor.Document = null; Check("no document", client.SurroundingText, "");
+        ToTheEnd(); lengthy.Text = "short"; Pump(); Check("shorter text", around.StartsWith("short|"));
+        lengthy.UndoStack.Undo(); Pump(); Check("undone", client.SurroundingText.StartsWith("line "));
+        window.Close();
+    }
+
+    private static void WindowGroups()
+    {
+        var home = Environment.GetEnvironmentVariable("HOME");
+        var folder = Directory.CreateTempSubdirectory("wpfcompat");
+        Environment.SetEnvironmentVariable("HOME", folder.FullName);
+        try
+        {
+            // One process stands in for every editor; nobody answers its pipe.
+            using var self = Process.GetCurrentProcess();
+            MajdataCore.AlphaSession Open() { var session = MajdataCore.AlphaSession.Create(); session.Register(false, self); return session; }
+            Open(); var second = Open();
+            var console = new MajdataSessionUi.MultiControlWindow();
+            console.Show(); Pump(100);
+            string Listed() => string.Join(",", Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(console).OfType<CheckBox>().Select(box => box.Content));
+            void Refresh() { Pump(3300); Pump(1000); }
+            Check("lists the open pairs", Listed(), "01,02");
+            var third = Open(); Refresh(); Check("a pair opened", Listed(), "01,02,03");
+            Directory.Delete(second.DirectoryPath, true); Refresh(); Check("a pair closed", Listed(), "01,03");
+            Directory.CreateDirectory(Path.Combine(MajdataCore.AlphaSession.Root, "RoomCache")); var errors = 0;
+            EventHandler<System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs> count = (_, e) => { if (e.Exception is FormatException) errors++; };
+            AppDomain.CurrentDomain.FirstChanceException += count; var sessions = MajdataCore.AlphaSession.List().Count; AppDomain.CurrentDomain.FirstChanceException -= count;
+            Check("the caches beside the sessions are not read as sessions", (sessions, errors), (2, 0));
+            console.Close();
+        }
+        finally { Environment.SetEnvironmentVariable("HOME", home); folder.Delete(true); }
     }
 
     private static void Screen()

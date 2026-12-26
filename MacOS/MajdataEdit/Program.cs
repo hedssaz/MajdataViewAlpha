@@ -12,7 +12,7 @@ internal static class Program
         AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception error) WriteCrashLog(error); };
         // The fonts named in App.axaml load from the data folder, so it has to exist first.
         DataFolder.Prepare();
-        return BuildAvaloniaApp(args.Contains("--batch-worker")).StartWithClassicDesktopLifetime(args);
+        return BuildAvaloniaApp(args.Contains("--batch-worker")).RunDesktop(args, Avalonia.Controls.ShutdownMode.OnMainWindowClose);
     }
 
     // Also the entry point of the XAML previewer.
@@ -64,11 +64,24 @@ internal static class Program
         };
     }
 
+    private static string CrashLog => Path.Combine(AlphaSession.DataFolder(AppContext.BaseDirectory), "startup-error.log");
+
+    // The trace is only in the log: with it the box would be taller than the screen.
+    internal static void ReportError(Exception error)
+    {
+        WriteCrashLog(error);
+        // Reflection and tasks wrap the exception that says what went wrong.
+        while (error is System.Reflection.TargetInvocationException or TypeInitializationException or AggregateException &&
+               error.InnerException is { } cause) error = cause;
+        System.Windows.MessageBox.Show(error.Message + "\n\n" + CrashLog, MainWindow.GetLocalizedString("UnhandledError"),
+            System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+    }
+
     internal static void WriteCrashLog(Exception error)
     {
         try
         {
-            File.AppendAllText(Path.Combine(AlphaSession.DataFolder(AppContext.BaseDirectory), "startup-error.log"),
+            File.AppendAllText(CrashLog,
                 $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}]\n{error}\n", Encoding.UTF8);
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)

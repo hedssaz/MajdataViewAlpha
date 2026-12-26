@@ -336,11 +336,17 @@ public partial class MainWindow : Window
             return;
         }
         if (!batchWorkerClosing)
-            if (!ConfirmClosingChartDocuments())
+        {
+            bool confirmed;
+            // Saving can fail. The exception is reported after this handler returned, so say here that the window stays.
+            try { confirmed = ConfirmClosingChartDocuments(); }
+            catch { e.Cancel = true; throw; }
+            if (!confirmed)
             {
                 e.Cancel = true;
                 return;
             }
+        }
 
         var paired = MajdataCore.AlphaSession.Current?.GetProcess(true);
         var viewProcesses = MajdataCore.AlphaSession.Current == null

@@ -11,7 +11,7 @@ internal static class Program
         AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception error) WriteCrashLog(error); };
         Directory.CreateDirectory(LauncherService.DataDirectory);
         PetFiles.Prepare();
-        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnLastWindowClose);
+        return BuildAvaloniaApp().RunDesktop(args, Avalonia.Controls.ShutdownMode.OnLastWindowClose);
     }
 
     // Also the entry point of the XAML previewer.

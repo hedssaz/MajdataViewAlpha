@@ -11,11 +11,15 @@ internal sealed class PreeditText : VisualLineElementGenerator
     private string text = "";
     private int offset;
     private bool updating;
+    // The view reports scrolling while it takes over another document. Caret, selection and line
+    // heights belong to the new one only once the area reports the change itself.
+    private TextDocument? settled;
 
     private PreeditText(TextArea area)
     {
         this.area = area;
         client = new Client(this);
+        settled = area.Document;
         // The text area answers this event in a class handler, which runs first.
         area.AddHandler(InputElement.TextInputMethodClientRequestedEvent, (_, e) => { if (!area.IsReadOnly) e.Client = client; });
         area.Caret.PositionChanged += (_, _) =>
@@ -25,7 +29,7 @@ internal sealed class PreeditText : VisualLineElementGenerator
         };
         area.TextView.ScrollOffsetChanged += (_, _) => client.CaretMoved();
         area.LostFocus += (_, _) => Show("");
-        area.DocumentChanged += (_, _) => Show("");
+        area.DocumentChanged += (_, _) => { settled = area.Document; Show(""); client.CaretMoved(); };
     }
 
     internal static void Attach(TextArea area) => area.TextView.ElementGenerators.Add(new PreeditText(area));
@@ -68,19 +72,20 @@ internal sealed class PreeditText : VisualLineElementGenerator
     private sealed class Client(PreeditText owner) : TextInputMethodClient
     {
         private TextArea Area => owner.area;
+        private bool Ready => Area.Document != null && Area.Document == owner.settled;
         private DocumentLine Line => Area.Document.GetLineByNumber(Area.Caret.Line);
 
         public override Visual TextViewVisual => Area;
         public override bool SupportsPreedit => true;
         public override bool SupportsSurroundingText => true;
-        public override string SurroundingText => Area.Document == null ? "" : Area.Document.GetText(Line);
+        public override string SurroundingText => Ready ? Area.Document.GetText(Line) : "";
 
         // Offsets inside the caret's line, like SurroundingText.
         public override TextSelection Selection
         {
             get
             {
-                if (Area.Document == null) return default;
+                if (!Ready) return default;
                 var line = Line;
                 int At(int position) => Math.Clamp(position, line.Offset, line.EndOffset) - line.Offset;
                 return Area.Selection.SurroundingSegment is { } selected ? new(At(selected.Offset), At(selected.EndOffset))
@@ -88,7 +93,7 @@ internal sealed class PreeditText : VisualLineElementGenerator
             }
             set
             {
-                if (Area.Document == null) return;
+                if (!Ready) return;
                 var line = Line;
                 int At(int position) => line.Offset + Math.Clamp(position, 0, line.Length);
                 Area.Selection = AvaloniaEdit.Editing.Selection.Create(Area, At(value.Start), At(value.End));
@@ -102,7 +107,7 @@ internal sealed class PreeditText : VisualLineElementGenerator
             get
             {
                 var view = Area.TextView;
-                if (view.Document == null) return default;
+                if (!Ready) return default;
                 var origin = view.TranslatePoint(default, Area);
                 var position = new TextViewPosition(Area.Caret.Location);
                 var top = view.GetVisualPosition(position, AvaloniaEdit.Rendering.VisualYPosition.LineTop) - view.ScrollOffset;

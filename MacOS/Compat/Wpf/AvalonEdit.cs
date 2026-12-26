@@ -9,8 +9,14 @@ namespace ICSharpCode.AvalonEdit
     public class TextEditor : AvaloniaEdit.TextEditor
     {
         private ScrollViewer? scroller;
-        // 1.2 is AvalonEdit's line height, .85 the factor WrappedLineSpacing applies to it.
-        public TextEditor() => Options.LineHeightFactor = 1.02;
+        public TextEditor()
+        {
+            // 1.2 is AvalonEdit's line height, .85 the factor WrappedLineSpacing applies to it.
+            Options.LineHeightFactor = 1.02;
+            // As in WPF, Focus() on the editor passes the keyboard to its text area.
+            Focusable = true;
+            IsTabStop = false;
+        }
         protected override Type StyleKeyOverride => typeof(AvaloniaEdit.TextEditor);
 
         protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
@@ -19,7 +25,10 @@ namespace ICSharpCode.AvalonEdit
             scroller = e.NameScope.Find<ScrollViewer>("PART_ScrollViewer");
             // The editor has its own find panel on the same shortcut.
             SearchPanel?.Uninstall();
-            if (scroller != null) scroller.PropertyChanged += (_, change) =>
+            if (scroller == null) return;
+            // Otherwise the text area is only as wide as the longest line, and nothing beside it can be clicked.
+            scroller.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            scroller.PropertyChanged += (_, change) =>
             {
                 if (change.Property == ScrollViewer.ViewportProperty) ViewportChanged(change.GetOldValue<Size>().Height, change.GetNewValue<Size>().Height);
             };

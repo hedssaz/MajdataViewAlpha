@@ -23,6 +23,8 @@ public sealed class MultiControlWindow : Window
         public AlphaSession Session = null!;
         public CheckBox Select = new() { IsChecked = true };
         public TextBlock State = SessionTheme.Text("正在获取状态…", true);
+        // Lives as long as the row: the check box can only have one parent.
+        public readonly StackPanel Block = new() { Margin = new Thickness(0, 4, 0, 6) };
         public GroupReply? Last;
         public WindowLayout Layout = new(0, 0, 640, 640);
         public bool Positioned;
@@ -219,16 +221,13 @@ public sealed class MultiControlWindow : Window
                 row.Select.Foreground = (Brush)new BrushConverter().ConvertFromString(s.ColorHex)!;
                 row.Select.FontSize = 15; row.Select.FontWeight = FontWeights.SemiBold;
                 row.Select.Checked += (_, _) => DrawLayout(); row.Select.Unchecked += (_, _) => DrawLayout();
+                row.State.Margin = new Thickness(0, 3, 0, 0); row.State.FontSize = 12;
+                row.Block.Children.Add(row.Select); row.Block.Children.Add(row.State);
             }
             if (changed || rowPanel.Children.Count == 0)
             {
                 rowPanel.Children.Clear();
-                foreach (var row in rows.Values)
-                {
-                    var block = new StackPanel { Margin = new Thickness(0, 4, 0, 6) };
-                    block.Children.Add(row.Select); row.State.Margin = new Thickness(0, 3, 0, 0); row.State.FontSize = 12;
-                    block.Children.Add(row.State); rowPanel.Children.Add(block);
-                }
+                foreach (var row in rows.Values) rowPanel.Children.Add(row.Block);
                 if (rows.Count == 0) rowPanel.Children.Add(SessionTheme.Text("还没有窗口组。请打开新版 Edit，或在联机菜单中新建 Edit + View。", true));
             }
             await Task.WhenAll(rows.Values.ToArray().Select(async row =>

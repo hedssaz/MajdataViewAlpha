@@ -3751,8 +3751,12 @@ public partial class MainWindow : Window
                 }
                 catch (AggregateException)
                 {
+#if MACOS
+                    Program.ReportError(task.Exception!);
+#else
                     MessageBox.Show(task.Exception!.InnerException!.Message + "\n" +
                                     task.Exception.InnerException.StackTrace);
+#endif
                     FinishRecordRun();
                     return;
                 }

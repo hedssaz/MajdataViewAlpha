@@ -6,6 +6,7 @@ using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using MajdataCore;
+using Unity.Jobs.LowLevel.Unsafe;
 using UnityEngine;
 
 // macOS does not let Edit move or raise another process's window. Edit drops requests into the
@@ -34,6 +35,9 @@ public sealed class MacWindowBridge : MonoBehaviour
     {
         PreventAppNap();
         AllowOversizedRecording();
+        // Unity's default is one worker per core. Every frame wakes all of them for a few microseconds
+        // of culling, which cost 40 % of the processor time of an idle View.
+        JobsUtility.JobWorkerCount = 2;
         if (AlphaSession.Current == null)
         {
             // Opened by hand: Launch Services does not bring an agent to the front.
@@ -111,6 +115,28 @@ public sealed class MacWindowBridge : MonoBehaviour
             Apply(request, value);
         }
         PublishFrame();
+        PresentLikeEditor();
+    }
+
+    // Edit's window shows a frame as soon as it is ready. While this one waited for the display instead,
+    // the window server served the two unevenly and both fell from 120 to about 110 frames per second.
+    // Unity still paces the frames, and turns the wait back on whenever vSyncCount changes.
+    private static void PresentLikeEditor()
+    {
+        var layer = MetalLayer(Send(Send(Window(), Selector("contentView")), Selector("layer")));
+        // A full screen window may bypass the window server, and then only the wait prevents tearing.
+        if (layer != IntPtr.Zero && SendIsTrue(layer, Selector("displaySyncEnabled")) != Screen.fullScreen)
+            SendBool(layer, Selector("setDisplaySyncEnabled:"), Screen.fullScreen);
+    }
+
+    private static IntPtr MetalLayer(IntPtr layer)
+    {
+        if (layer == IntPtr.Zero || SendIsKind(layer, Selector("isKindOfClass:"), objc_getClass("CAMetalLayer"))) return layer;
+        var children = Send(layer, Selector("sublayers"));
+        var count = SendCount(children, Selector("count"));
+        for (ulong index = 0; index < count; index++)
+            if (MetalLayer(SendIndex(children, Selector("objectAtIndex:"), index)) is var found && found != IntPtr.Zero) return found;
+        return IntPtr.Zero;
     }
 
     private static void Apply(string request, string value)
@@ -237,6 +263,8 @@ public sealed class MacWindowBridge : MonoBehaviour
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern ulong SendCount(IntPtr target, IntPtr selector);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool SendIsTrue(IntPtr target, IntPtr selector);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")] [return: MarshalAs(UnmanagedType.I1)]
+    private static extern bool SendIsKind(IntPtr target, IntPtr selector, IntPtr type);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern void SendObject(IntPtr target, IntPtr selector, IntPtr value);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern void SendLong(IntPtr target, IntPtr selector, long value);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern void SendDouble(IntPtr target, IntPtr selector, double value);

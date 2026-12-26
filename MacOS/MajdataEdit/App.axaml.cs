@@ -53,7 +53,6 @@ public partial class App : Application
         ApplyThemeEarly();
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.ShutdownMode = Avalonia.Controls.ShutdownMode.OnMainWindowClose;
             var window = new MainWindow();
             desktop.MainWindow = window.EnsureNative();
             // The menu exists once the window is shown, and the window reads the language setting.
@@ -80,13 +79,7 @@ public partial class App : Application
 
     private static void OnUnhandledException(object sender, Avalonia.Threading.DispatcherUnhandledExceptionEventArgs e)
     {
-        Program.WriteCrashLog(e.Exception);
-        // Reflection and tasks wrap the exception that says what went wrong.
-        var error = e.Exception;
-        while (error is System.Reflection.TargetInvocationException or TypeInitializationException or AggregateException &&
-               error.InnerException is { } cause) error = cause;
-        MessageBox.Show(error.Source + " At:\n" + error.Message + "\n" + error.StackTrace,
-            MajdataEdit.MainWindow.GetLocalizedString("UnhandledError"), MessageBoxButton.OK, MessageBoxImage.Error);
+        Program.ReportError(e.Exception);
         e.Handled = true;
     }
 }

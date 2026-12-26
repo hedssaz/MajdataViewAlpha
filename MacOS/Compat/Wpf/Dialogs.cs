@@ -68,8 +68,18 @@ namespace System.Windows
             string text, string caption, MessageBoxButton button, MessageBoxImage icon, MessageBoxResult preferred)
         {
             var alert = Cocoa.Send(Cocoa.Send(Cocoa.Class("NSAlert"), "alloc"), "init");
-            Cocoa.Send(alert, "setMessageText:", Cocoa.Text(caption.Length > 0 ? caption : text));
-            if (caption.Length > 0) Cocoa.Send(alert, "setInformativeText:", Cocoa.Text(text));
+            // An alert grows with its text, also past the bottom of the screen, where its buttons are.
+            const int mostLines = 20, charactersPerLine = 40;
+            if (text.Split('\n').Sum(line => 1 + line.Length / charactersPerLine) > mostLines)
+            {
+                Cocoa.Send(alert, "setMessageText:", Cocoa.Text(caption.Length > 0 ? caption : text.Split('\n')[0]));
+                Cocoa.Send(alert, "setAccessoryView:", Scrolling(text));
+            }
+            else
+            {
+                Cocoa.Send(alert, "setMessageText:", Cocoa.Text(caption.Length > 0 ? caption : text));
+                if (caption.Length > 0) Cocoa.Send(alert, "setInformativeText:", Cocoa.Text(text));
+            }
             Cocoa.SendIndex(alert, "setAlertStyle:", icon switch { MessageBoxImage.Error => 2, MessageBoxImage.Warning => 0, _ => 1 });
             (string Title, MessageBoxResult Result)[] choices = button switch
             {
@@ -88,6 +98,19 @@ namespace System.Windows
                     Cocoa.Send(added, "setKeyEquivalent:", Cocoa.Text(choices[index].Result == preferred ? "\r" : ""));
             }
             return (alert, choices);
+        }
+
+        private static IntPtr Scrolling(string text)
+        {
+            var scroller = Cocoa.Send(Cocoa.Class("NSTextView"), "scrollableTextView");
+            Cocoa.SetFrame(scroller, 0, 0, 420, 260);
+            var view = Cocoa.Send(scroller, "documentView");
+            Cocoa.Send(view, "setString:", Cocoa.Text(text));
+            Cocoa.Send(view, "setTextColor:", Cocoa.Send(Cocoa.Class("NSColor"), "textColor"));
+            Cocoa.Send(view, "setEditable:", false);
+            // Otherwise it takes the focus, and the alert then scrolls to the middle of the text.
+            Cocoa.Send(view, "setSelectable:", false);
+            return scroller;
         }
 
         private static string Localize(string title) => WPFLocalizeExtension.Engine.LocalizeDictionary.Instance.Culture.TwoLetterISOLanguageName switch

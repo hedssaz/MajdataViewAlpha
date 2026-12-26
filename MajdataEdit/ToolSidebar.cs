@@ -403,6 +403,8 @@ public partial class MainWindow
         caption.MinWidth = 0;
         caption.VerticalAlignment = VerticalAlignment.Center;
         caption.ClearValue(TextBlock.LineHeightProperty);
+        // Lets the tab be dragged beside a short title too, not only by its letters.
+        caption.Background = Brushes.Transparent;
         caption.Cursor = detach == null ? Cursors.Arrow : Cursors.SizeAll;
         caption.ToolTip = detach == null ? null : "拖出侧边栏可作为独立窗口";
         var close = new Button { Width = 20, Height = 20, Margin = new Thickness(0), VerticalAlignment = VerticalAlignment.Center,

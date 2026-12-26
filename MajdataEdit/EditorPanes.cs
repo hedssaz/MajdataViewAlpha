@@ -371,6 +371,8 @@ public partial class MainWindow
             if (editorSetting != null) { editorSetting.LastChartPath = ""; SaveEditorSetting(); }
         }
         finally { isLoading = false; }
+        // Stopping put the keyboard into the editor, which is covered now and belongs to no chart.
+        Keyboard.ClearFocus();
         UpdateWaveformPane(false); RefreshChartFiles();
     }
 

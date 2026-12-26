@@ -79,7 +79,34 @@ namespace System.Windows.Threading
 
 namespace MajdataMac.Compat
 {
+    using System.Runtime.ExceptionServices;
     using System.Windows.Threading;
+
+    // AppKit calls some handlers past the dispatcher: activation and closing of windows, input
+    // methods, menus, drag and drop. An exception there ends the running loop, which would end the
+    // program. WPF reports it like any other and carries on.
+    public static class MainLoop
+    {
+        // Raises Dispatcher.UnhandledException. Throws when nothing handles the error.
+        internal static void Report(Exception error) => new Avalonia.Threading.AvaloniaSynchronizationContext(NativePriority.Send)
+            .Send(_ => ExceptionDispatchInfo.Throw(error), null);
+
+        public static void Run(Avalonia.Threading.DispatcherFrame frame)
+        {
+            while (frame.Continue)
+                try { NativeDispatcher.UIThread.PushFrame(frame); }
+                catch (Exception error) when (frame.Continue) { Report(error); }
+        }
+
+        // Avalonia's own main frame ends through [NSApp stop:], which also dismisses an alert that is
+        // on screen. The program therefore runs in a frame inside it.
+        public static int RunDesktop(this AppBuilder builder, string[] args, ShutdownMode mode) =>
+            builder.StartWithClassicDesktopLifetime(args, desktop =>
+            {
+                desktop.ShutdownMode = mode;
+                desktop.Startup += (_, _) => NativeDispatcher.UIThread.Post(() => Run(new Avalonia.Threading.DispatcherFrame()), NativePriority.Send);
+            });
+    }
 
     public static class DispatcherMembers
     {

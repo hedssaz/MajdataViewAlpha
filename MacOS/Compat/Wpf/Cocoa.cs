@@ -19,6 +19,7 @@ internal static class Cocoa
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern nint MsgInteger(IntPtr target, IntPtr selector);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern IntPtr MsgIndex(IntPtr target, IntPtr selector, nint index);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern void MsgBool(IntPtr target, IntPtr selector, [MarshalAs(UnmanagedType.I1)] bool value);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern void MsgFrame(IntPtr target, IntPtr selector, double x, double y, double width, double height);
     [DllImport("/System/Library/Frameworks/AppKit.framework/AppKit")] private static extern void NSBeep();
 
     [StructLayout(LayoutKind.Sequential)] internal readonly struct NativeRect
@@ -64,6 +65,7 @@ internal static class Cocoa
     internal static IntPtr Send(IntPtr target, string selector, IntPtr value, IntPtr second) => Msg(target, sel_registerName(selector), value, second);
     // arm64 returns this structure in registers; x86_64 would need objc_msgSend_stret.
     internal static NativeRect SendRect(IntPtr target, string selector) => MsgRect(target, sel_registerName(selector));
+    internal static void SetFrame(IntPtr view, double x, double y, double width, double height) => MsgFrame(view, sel_registerName("setFrame:"), x, y, width, height);
     internal static nint SendInteger(IntPtr target, string selector) => MsgInteger(target, sel_registerName(selector));
     internal static IntPtr SendIndex(IntPtr target, string selector, nint value) => MsgIndex(target, sel_registerName(selector), value);
     internal static void Send(IntPtr target, string selector, bool value) => MsgBool(target, sel_registerName(selector), value);
