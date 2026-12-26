@@ -1,0 +1,9 @@
+<Project>
+    <!-- "dotnet publish -p:BundleHost=<program> -p:BundleAssembly=<relative path of the dll>" also writes
+         a program that lies apart from its assembly. That way launcher and editor share one runtime, and
+         Contents/MacOS holds only the signed program. -->
+    <Target Name="CreateBundleHost" AfterTargets="Publish" DependsOnTargets="_GetAppHostPaths" Condition="'$(BundleHost)' != ''">
+        <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)" AppHostDestinationPath="$(BundleHost)" AppBinaryName="$(BundleAssembly)"
+                       IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')" EnableMacOSCodeSign="true" />
+    </Target>
+</Project>

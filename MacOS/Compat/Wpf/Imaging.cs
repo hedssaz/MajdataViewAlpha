@@ -100,10 +100,22 @@ namespace System.Windows.Media.Imaging
         public CroppedBitmap(Bitmap source, Int32Rect area)
             : base(new PixelSize(area.Width, area.Height), source.Dpi, Avalonia.Platform.PixelFormats.Bgra8888, global::Avalonia.Platform.AlphaFormat.Premul)
         {
-            var from = source.Format == Avalonia.Platform.PixelFormats.Bgra8888 && source.AlphaFormat == global::Avalonia.Platform.AlphaFormat.Premul
-                ? source : new FormatConvertedBitmap(source, PixelFormats.Pbgra32, null, 0);
-            using var target = Lock();
-            from.CopyPixels(area, target.Address, target.RowBytes * area.Height, target.RowBytes);
+            if (source.Format == Avalonia.Platform.PixelFormats.Bgra8888 && source.AlphaFormat == global::Avalonia.Platform.AlphaFormat.Premul)
+            {
+                Copy(source, area, this);
+                return;
+            }
+            // Copying a part keeps the layout of the source, so only that part is converted afterwards.
+            using var part = new WriteableBitmap(PixelSize, source.Dpi, source.Format, source.AlphaFormat);
+            Copy(source, area, part);
+            using var converted = Lock();
+            part.CopyPixels(converted);
+        }
+
+        private static void Copy(Bitmap source, Int32Rect area, WriteableBitmap target)
+        {
+            using var pixels = target.Lock();
+            source.CopyPixels(area, pixels.Address, pixels.RowBytes * area.Height, pixels.RowBytes);
         }
     }
 

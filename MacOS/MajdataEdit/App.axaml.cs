@@ -39,6 +39,9 @@ public partial class App : Application
             using var process = System.Diagnostics.Process.GetCurrentProcess();
             session.Register(false, process);
         }
+        // Messages can appear before the main window has read its settings.
+        if (Program.StoredSettings()?[nameof(EditorSetting.Language)]?.ToString() is { Length: > 0 } language)
+            LocalizeDictionary.Instance.Culture = new System.Globalization.CultureInfo(language);
         AvaloniaXamlLoader.Load(this);
         // An x:Static element with a key ends up as null in an Avalonia resource dictionary.
         Resources["UiFontFamily"] = UiFontFamily;
@@ -53,6 +56,8 @@ public partial class App : Application
             desktop.ShutdownMode = Avalonia.Controls.ShutdownMode.OnMainWindowClose;
             var window = new MainWindow();
             desktop.MainWindow = window.EnsureNative();
+            // The menu exists once the window is shown, and the window reads the language setting.
+            window.Loaded += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(MajdataMac.AppMenu.Prepare, Avalonia.Threading.DispatcherPriority.Background);
             // Command+Q and Dock > Quit ask the same questions as the close button. The window
             // closes itself later when it still has to leave a room or finish an export.
             desktop.ShutdownRequested += (_, e) =>
@@ -76,7 +81,11 @@ public partial class App : Application
     private static void OnUnhandledException(object sender, Avalonia.Threading.DispatcherUnhandledExceptionEventArgs e)
     {
         Program.WriteCrashLog(e.Exception);
-        MessageBox.Show(e.Exception.Source + " At:\n" + e.Exception.Message + "\n" + e.Exception.StackTrace,
+        // Reflection and tasks wrap the exception that says what went wrong.
+        var error = e.Exception;
+        while (error is System.Reflection.TargetInvocationException or TypeInitializationException or AggregateException &&
+               error.InnerException is { } cause) error = cause;
+        MessageBox.Show(error.Source + " At:\n" + error.Message + "\n" + error.StackTrace,
             MajdataEdit.MainWindow.GetLocalizedString("UnhandledError"), MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
     }

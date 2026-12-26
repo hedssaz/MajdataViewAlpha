@@ -19,8 +19,9 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp() => BuildAvaloniaApp(false);
 
     internal static AppBuilder BuildAvaloniaApp(bool background) => AppBuilder.Configure<App>()
-        .UsePlatformDetect()
-        .With(new MacOSPlatformOptions { ShowInDock = !background })
+        .UseAvaloniaNative().UseSkia().UseHarfBuzz()
+        // Avalonia's application delegate takes the focus at every start, which a worker must not do.
+        .With(new MacOSPlatformOptions { ShowInDock = !background, DisableAvaloniaAppDelegate = background })
         .With(Renderer())
         .With(Fonts());
 

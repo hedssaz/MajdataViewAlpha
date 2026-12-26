@@ -14,6 +14,7 @@ internal interface IAutoSave
     /// <summary>
     ///     Performs an autosave.
     /// </summary>
+    /// <param name="text">The maidata text to store.</param>
     /// <returns>Whether the save succeeded.</returns>
-    bool DoAutoSave();
+    bool DoAutoSave(string text);
 }

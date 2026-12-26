@@ -5,7 +5,7 @@ using ICSharpCode.AvalonEdit.Rendering;
 
 namespace MajdataEdit.Editor;
 
-internal sealed class SimaiColorizer : DocumentColorizingTransformer
+internal sealed partial class SimaiColorizer : DocumentColorizingTransformer
 {
     internal SimaiColorizer(TextEditor editor)
     {
@@ -14,7 +14,13 @@ internal sealed class SimaiColorizer : DocumentColorizingTransformer
             // Completing *@ changes the opening marker on an earlier line too.
             if (e.Text.Contains('@')) editor.TextArea.TextView.Redraw();
         };
+        WatchViewport(editor);
     }
+
+    partial void WatchViewport(TextEditor editor);
+    /// <summary>Narrows the part of a line to colour to what can be on screen.</summary>
+    partial void LimitToViewport(ReadOnlySpan<char> text, ref int first, ref int last);
+
     private static readonly SolidColorBrush DarkBpmBrush = Brush("#86C88F");
     private static readonly SolidColorBrush DarkBeatBrush = Brush("#D9B84E");
     private static readonly SolidColorBrush DarkDurationBrush = Brush("#6F9FD8");
@@ -53,7 +59,10 @@ internal sealed class SimaiColorizer : DocumentColorizingTransformer
     {
         RefreshDocumentSpans();
 
-        var text = CurrentContext.Document.GetText(line);
+        // The construction context keeps this text, so the runs it cuts from the line later share one
+        // string. Avalonia shapes such runs together instead of one by one.
+        var segment = CurrentContext.GetText(line.Offset, line.Length);
+        var text = segment.Text.AsSpan(segment.Offset, segment.Count);
         lineColors = new SolidColorBrush?[text.Length];
         var state = 0;
         var spanStart = 0;
@@ -116,7 +125,10 @@ internal sealed class SimaiColorizer : DocumentColorizingTransformer
         ApplyForegroundSpans(line, borrowSpans, BorrowBrush);
         ApplyForegroundSpans(line, markerSpans, MarkerBrush);
         ApplyForegroundSpans(line, commentSpans, CommentBrush);
-        CommitLineColors(line);
+        var first = 0;
+        var last = text.Length;
+        LimitToViewport(text, ref first, ref last);
+        CommitLineColors(line, first, last);
     }
 
     private void RefreshDocumentSpans()
@@ -284,7 +296,7 @@ internal sealed class SimaiColorizer : DocumentColorizingTransformer
         Array.Fill(lineColors, brush, start, length);
     }
 
-    private void CommitLineColors(DocumentLine line)
+    private void CommitLineColors(DocumentLine line, int first, int last)
     {
         // Resolve overlapping styles first, then split/paint runs in one forward
         // pass. ChangeLinePart starts scanning at element zero for every token,
@@ -292,15 +304,26 @@ internal sealed class SimaiColorizer : DocumentColorizingTransformer
         var visualLine = CurrentContext.VisualLine;
         var documentStart = visualLine.FirstDocumentLine.Offset;
         var elementIndex = 0;
-        for (var start = 0; start < lineColors.Length;)
+        // VisualLine.GetVisualColumn starts at the first element as well. Offsets only grow here.
+        var columnIndex = 0;
+        int VisualColumnAt(int offset)
+        {
+            while (columnIndex < CurrentElements.Count &&
+                   CurrentElements[columnIndex].RelativeTextOffset + CurrentElements[columnIndex].DocumentLength < offset)
+                columnIndex++;
+            return columnIndex < CurrentElements.Count
+                ? CurrentElements[columnIndex].GetVisualColumn(offset)
+                : visualLine.VisualLength;
+        }
+        for (var start = first; start < last;)
         {
             var brush = lineColors[start];
             var end = start + 1;
-            while (end < lineColors.Length && ReferenceEquals(lineColors[end], brush)) end++;
+            while (end < last && ReferenceEquals(lineColors[end], brush)) end++;
             if (brush != null)
             {
-                var from = visualLine.GetVisualColumn(line.Offset + start - documentStart);
-                var until = visualLine.GetVisualColumn(line.Offset + end - documentStart);
+                var from = VisualColumnAt(line.Offset + start - documentStart);
+                var until = VisualColumnAt(line.Offset + end - documentStart);
                 while (elementIndex < CurrentElements.Count)
                 {
                     var element = CurrentElements[elementIndex];

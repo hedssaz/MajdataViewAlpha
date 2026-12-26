@@ -47,7 +47,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        IsVisibleChanged += (_, _) =>
+        this.IsVisibleChanged += (_, _) =>
         {
             if (IsVisible) Dispatcher.BeginInvoke(new Action(KeepPetTopmost), DispatcherPriority.Loaded);
         };
@@ -69,6 +69,7 @@ public partial class MainWindow : Window
         };
     }
 
+#if !MACOS
     private void Window_SourceInitialized(object? sender, EventArgs e)
     {
         var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
@@ -87,6 +88,8 @@ public partial class MainWindow : Window
             throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
     }
 
+#endif
+
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
         animator = new PetAnimator(PetPreviousImage, PetImage);
@@ -102,7 +105,7 @@ public partial class MainWindow : Window
 
     private bool LoadPet()
     {
-        var petRoot = Path.Combine(AppContext.BaseDirectory, "Pets", launcher.Settings.Pet);
+        var petRoot = Path.Combine(LauncherService.DataDirectory, "Pets", launcher.Settings.Pet);
         LoadPetMotion(petRoot);
         try
         {
@@ -455,7 +458,7 @@ public partial class MainWindow : Window
     {
         Process.Start(new ProcessStartInfo
         {
-            FileName = AppContext.BaseDirectory,
+            FileName = LauncherService.DataDirectory,
             UseShellExecute = true
         });
     }
@@ -477,9 +480,11 @@ public partial class MainWindow : Window
         animator?.Dispose();
     }
 
+#if !MACOS
     [DllImport("user32.dll")]
     private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
 
     [DllImport("user32.dll")]
     private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+#endif
 }

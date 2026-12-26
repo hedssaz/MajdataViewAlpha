@@ -658,7 +658,7 @@ Open Browser to download latest update of Majdata?</value>
   <data name="RecordCancelled" xml:space="preserve"><value>キャンセルしました。残りのレイヤーは録画しません。現在の処理は View 側で終了します。</value></data>
   <data name="RecordTimeout" xml:space="preserve"><value>{0} の生成待機がタイムアウトしました。View 側のエラーを確認してください。</value></data>
   <data name="RecordAllLayersDone" xml:space="preserve"><value>全 {0} レイヤーの録画が完了しました。動画は譜面フォルダー内にあります（out_layer.mp4）。</value></data>
-  <data name="RecordDone" xml:space="preserve"><value>録画が完了しました。動画は譜面フォルダー内の out.mp4 です。</value></data>
+  <data name="RecordDone" xml:space="preserve"><value>録画が完了しました。ファイルは譜面フォルダー内の {0} です。</value></data>
   <data name="Cancelling" xml:space="preserve"><value>キャンセル中…</value></data>
   <data name="CancellingBeforeClose" xml:space="preserve"><value>キャンセル中です。完了後に閉じてください…</value></data>
   <data name="AutoOrganize" xml:space="preserve"><value>自動整理</value></data>

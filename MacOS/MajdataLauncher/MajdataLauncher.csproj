@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <RuntimeIdentifier>osx-arm64</RuntimeIdentifier>
+        <SelfContained>false</SelfContained>
+        <!-- Edit looks for a process with this name when it closes. -->
+        <AssemblyName>MajdataLauncher</AssemblyName>
+        <RootNamespace>MajdataLauncher</RootNamespace>
+        <DefineConstants>$(DefineConstants);MACOS</DefineConstants>
+        <LangVersion>14</LangVersion>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+        <Version>0.6.2</Version>
+        <Authors>Jian04</Authors>
+        <RepoRoot>$(MSBuildThisFileDirectory)../../</RepoRoot>
+        <LauncherRoot>$(RepoRoot)MajdataLauncher/</LauncherRoot>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="Avalonia.Native" Version="12.2.2" />
+        <PackageReference Include="Avalonia.HarfBuzz" Version="12.2.2" />
+        <PackageReference Include="Avalonia.Skia" Version="12.2.2" />
+        <PackageReference Include="Avalonia.Themes.Simple" Version="12.2.2" />
+        <!-- Only the shared compat layer refers to the text editor. -->
+        <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
+        <PackageReference Include="SkiaSharp" Version="3.119.4" />
+        <PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="3.119.4" />
+        <PackageReference Include="SIPSorcery" Version="10.0.17" />
+    </ItemGroup>
+    <ItemGroup>
+        <Compile Include="../Compat/Wpf/*.cs" Link="Compat/Wpf/%(Filename)%(Extension)" />
+        <Compile Include="$(LauncherRoot)**/*.cs" LinkBase="Launcher"
+                 Exclude="$(LauncherRoot)bin/**;$(LauncherRoot)obj/**;$(LauncherRoot)**/._*;$(LauncherRoot)App.xaml.cs" />
+        <Compile Include="$(RepoRoot)SessionUi/SessionManagerWindow.cs;$(RepoRoot)SessionUi/SessionTheme.cs;$(RepoRoot)SessionUi/MultiControlWindow.cs" LinkBase="Sessions" />
+        <Compile Include="$(RepoRoot)Collaboration/*.cs" LinkBase="Collaboration" Exclude="$(RepoRoot)Collaboration/._*" />
+        <Compile Include="$(RepoRoot)Assets/MajdataCore/AlphaSession.cs" Link="Sessions/AlphaSession.cs" />
+        <AvaloniaXaml Include="../MajdataEdit/Themes/SessionControls.axaml" Link="Themes/SessionControls.axaml" />
+        <InternalsVisibleTo Include="PetBehavior" />
+    </ItemGroup>
+    <ItemGroup>
+        <Content Include="$(LauncherRoot)Pets/**" Exclude="$(LauncherRoot)Pets/**/._*;$(LauncherRoot)Pets/**/.DS_Store"
+                 Link="Pets/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+    <Import Project="../BundleHost.targets" />
+</Project>

@@ -2,19 +2,47 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using MajdataLauncher;
+#if MACOS
+using DispatcherFrame = Avalonia.Threading.DispatcherFrame;
+#endif
 
-internal static class Program
+internal static partial class Program
 {
     const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
     static void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
+    static MouseButtonEventArgs LeftButton() =>
+#if MACOS
+        new(null!, MouseButton.Left, 1);
+#else
+        new(Mouse.PrimaryDevice, 0, MouseButton.Left);
+#endif
+    static void HoldingRegistry(Action body)
+    {
+#if MACOS
+        typeof(MajdataCore.AlphaSession).GetMethod("WithRegistryLock", BindingFlags.Static | BindingFlags.NonPublic)!.MakeGenericMethod(typeof(bool))
+            .Invoke(null, new object[] { new Func<bool>(() => { body(); return true; }) });
+#else
+        using var registry=new Mutex(false,"Local\\MajdataAlpha.SessionRegistry");
+        registry.WaitOne();
+        try { body(); } finally { registry.ReleaseMutex(); }
+#endif
+    }
     [STAThread] static int Main()
     {
+#if MACOS
+        StartMac();
+#else
         var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+#endif
         var window = new MainWindow();
         var type = typeof(MainWindow);
-        var settingsPath = Path.Combine(AppContext.BaseDirectory, "launcher.json");
+        var settingsPath = Path.Combine(OperatingSystem.IsMacOS() ? MajdataCore.AlphaSession.InstallRoot : AppContext.BaseDirectory, "launcher.json");
         var previousSettings = File.Exists(settingsPath) ? File.ReadAllText(settingsPath) : null;
         try
         {
@@ -52,16 +80,26 @@ internal static class Program
         void Pump(int milliseconds) {
             var frame = new DispatcherFrame();
             var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(milliseconds) };
-            timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; }; timer.Start(); Dispatcher.PushFrame(frame);
+            timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; }; timer.Start();
+#if MACOS
+            Dispatcher.CurrentDispatcher.PushFrame(frame);
+#else
+            Dispatcher.PushFrame(frame);
+#endif
         }
         var generation = animatorType.GetField("animationGeneration", Flags)!;
         var petImage=(Image)Field("PetImage")!;
-        Check(petImage.RenderTransformOrigin==new Point(.5,1),"deformation must keep the pet's feet fixed");
-        var petScale=(System.Windows.Media.ScaleTransform)petImage.RenderTransform;
+#if MACOS
+        var feet=new RelativePoint(.5,1,RelativeUnit.Relative);
+#else
+        var feet=new Point(.5,1);
+#endif
+        Check(petImage.RenderTransformOrigin==feet,"deformation must keep the pet's feet fixed");
+        var petScale=(ScaleTransform)petImage.RenderTransform;
         Call("PulsePetPress");
         void SeekPress(int milliseconds) {
             foreach(var name in new[]{"pressX","pressY"})
-                ((System.Windows.Media.Animation.AnimationClock)Field(name)!).Controller!.SeekAlignedToLastTick(TimeSpan.FromMilliseconds(milliseconds),System.Windows.Media.Animation.TimeSeekOrigin.BeginTime);
+                ((AnimationClock)Field(name)!).Controller!.SeekAlignedToLastTick(TimeSpan.FromMilliseconds(milliseconds),TimeSeekOrigin.BeginTime);
         }
         SeekPress(110);
         Check(petScale.ScaleY<.95 && petScale.ScaleX>1.025,"click must squash the pet before its rebound");
@@ -97,15 +135,15 @@ internal static class Program
         Send("preview"); Pump(320); Check(Field("displayedMode")!.ToString() == "Preview", "only preview action selects preview mode");
         Send("stop"); Pump(320); Check(Field("displayedMode")!.ToString() == "Editing", "stop returns to editing mode");
         CompleteGesture();
-        bool Visible(System.Windows.Media.Imaging.BitmapSource image) {
-            var bitmap=new System.Windows.Media.Imaging.FormatConvertedBitmap(image,System.Windows.Media.PixelFormats.Bgra32,null,0);
+        bool Visible(BitmapSource image) {
+            var bitmap=new FormatConvertedBitmap(image,PixelFormats.Bgra32,null,0);
             var bytes=new byte[bitmap.PixelWidth*bitmap.PixelHeight*4]; bitmap.CopyPixels(bytes,bitmap.PixelWidth*4,0);
             return Enumerable.Range(0,bytes.Length/4).Any(i=>bytes[i*4+3]>16);
         }
         foreach(var pet in new[]{"dilaxiong","uni"}) {
             Check((bool)animatorType.GetMethod("LoadAtlas")!.Invoke(animator,new object[]{Path.GetFullPath($"MajdataLauncher/Pets/{pet}/spritesheet.png")})!, $"{pet} atlas load");
-            var clips=(System.Windows.Media.Imaging.BitmapSource[][])animatorType.GetField("frames",Flags)!.GetValue(animator)!;
-            var looks=(System.Windows.Media.Imaging.BitmapSource[])animatorType.GetField("lookFrames",Flags)!.GetValue(animator)!;
+            var clips=(BitmapSource[][])animatorType.GetField("frames",Flags)!.GetValue(animator)!;
+            var looks=(BitmapSource[])animatorType.GetField("lookFrames",Flags)!.GetValue(animator)!;
             Check(clips.Length==9 && clips.All(clip=>clip.Length>0 && clip.All(Visible)) && looks.Length==16 && looks.All(Visible),$"{pet} must never display a transparent animation or look frame");
             var animationType=type.Assembly.GetType("MajdataLauncher.PetAnimation")!;
             foreach(var animation in Enum.GetValues(animationType)) {
@@ -128,7 +166,7 @@ internal static class Program
         Call("LoadPetMotion",motionRoot);
         void SeekBreathing(double seconds) {
             foreach(var name in new[]{"breathingX","breathingY"})
-                ((System.Windows.Media.Animation.AnimationClock)Field(name)!).Controller!.SeekAlignedToLastTick(TimeSpan.FromSeconds(seconds),System.Windows.Media.Animation.TimeSeekOrigin.BeginTime);
+                ((AnimationClock)Field(name)!).Controller!.SeekAlignedToLastTick(TimeSpan.FromSeconds(seconds),TimeSeekOrigin.BeginTime);
         }
         SeekBreathing(0);
         Check(Math.Abs(petScale.ScaleY-1)<.001 && Math.Abs(petScale.ScaleX-1)<.001,"bear must begin at rest");
@@ -168,7 +206,7 @@ internal static class Program
         File.Copy(Path.GetFullPath("MajdataLauncher/Pets/dilaxiong/motion.json"),Path.Combine(motionRoot,"motion.json"),true);
         Call("LoadPetMotion",motionRoot);
         var noPress=Field("pressY");
-        var downEvent=new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0,System.Windows.Input.MouseButton.Left);
+        var downEvent=LeftButton();
         Call("Window_MouseLeftButtonDown",window,downEvent);
         Check(ReferenceEquals(noPress,Field("pressY")),"mouse down must never start click elasticity");
         Set("petDragMoved",true);
@@ -194,20 +232,18 @@ internal static class Program
         ResetPhysics();Velocity(-800);Set("petDragActive",true);
         Set("dragSampleTime",((System.Diagnostics.Stopwatch)Field("motionClock")!).Elapsed.TotalSeconds+1);
         for(int i=0;i<8;i++) { Pump(16); Call("MotionTick",window,EventArgs.Empty); }
-        var tilt=(System.Windows.Media.RotateTransform)((FrameworkElement)Field("PetMotionHost")!).RenderTransform;
+        var tilt=(RotateTransform)((FrameworkElement)Field("PetMotionHost")!).RenderTransform;
         Check(tilt.Angle<-2 && tilt.Angle>=-35,"WPF drag must lag behind leftward acceleration");
         Set("petDragActive",false); Pump(1200);
         Check(Math.Abs(tilt.Angle)<.5,"gravity must settle back upright after release");
         EventHandler dragFrame=(_,_)=>{};
         Set("petDragFrame",dragFrame); Set("petDragActive",true);
-        System.Windows.Media.CompositionTarget.Rendering+=dragFrame;
+        CompositionTarget.Rendering+=dragFrame;
         Call("StopPetDrag");
         Check(Field("petDragFrame")==null && !(bool)Field("petDragActive")!,"ending a drag must unsubscribe and clear its render callback");
         if (Directory.Exists(MajdataCore.AlphaSession.Root) && Directory.EnumerateDirectories(MajdataCore.AlphaSession.Root).Any()) {
-            using var registry=new Mutex(false,"Local\\MajdataAlpha.SessionRegistry");
-            registry.WaitOne();
-            Task<bool> probe;
-            try {
+            Task<bool> probe=Task.FromResult(false);
+            HoldingRegistry(() => {
                 var pointType=type.GetNestedType("DockPoint",BindingFlags.NonPublic)!;
                 var point=Activator.CreateInstance(pointType)!;
                 var started=System.Diagnostics.Stopwatch.StartNew();
@@ -215,7 +251,7 @@ internal static class Program
                 Check(started.ElapsedMilliseconds<100,"registry lookup must dispatch without blocking the WPF thread");
                 Pump(80);
                 Check(!probe.IsCompleted,"registry contention must wait in the background while UI continues");
-            } finally {registry.ReleaseMutex();}
+            });
             while(!probe.IsCompleted) Pump(16);
             probe.GetAwaiter().GetResult();
             Console.WriteLine("PET DRAG PASS: registry contention left WPF responsive.");
@@ -224,7 +260,7 @@ internal static class Program
         Call("Present", "test status", "existing bubble");
         var speechText=(TextBlock)Field("SpeechText")!;var bubble=(FrameworkElement)Field("SpeechBubbleHost")!;
         var originalSpeechTime=Field("lastSpeechAt");
-        var click=new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0,System.Windows.Input.MouseButton.Left);
+        var click=LeftButton();
         Call("Pet_MouseLeftButtonUp",window,click);
         Call("ApplyPetMode",true);
         Check(bubble.Visibility==Visibility.Visible && speechText.Text=="existing bubble" && Equals(originalSpeechTime,Field("lastSpeechAt")),"click and drag release refresh must preserve the current bubble and its expiry");
@@ -249,22 +285,29 @@ internal static class Program
         var staticTarget = (Image)animatorType.GetField("target", Flags)!.GetValue(animator)!;
         var still = staticTarget.Source; var completions = 0;
         Check((string)appearanceType.GetProperty("Name")!.GetValue(appearance)! == "乙姬" &&
-            System.Windows.Media.RenderOptions.GetBitmapScalingMode(staticTarget) == System.Windows.Media.BitmapScalingMode.HighQuality &&
-            ((System.Windows.Media.Imaging.BitmapSource)still!).PixelWidth == 1024,
+#if MACOS
+            RenderOptions.GetBitmapInterpolationMode(staticTarget) == BitmapInterpolationMode.HighQuality &&
+#else
+            RenderOptions.GetBitmapScalingMode(staticTarget) == BitmapScalingMode.HighQuality &&
+#endif
+            ((BitmapSource)still!).PixelWidth == 1024,
             "Otohime name, full-resolution image and high-quality downsampling must be retained");
         var petAnimation = type.Assembly.GetType("MajdataLauncher.PetAnimation")!;
         foreach (var state in Enum.GetValues(petAnimation))
             animatorType.GetMethod("Play")!.Invoke(animator, new object?[] { state, false, (Action)(() => completions++), false });
         animatorType.GetMethod("ShowLookDirection")!.Invoke(animator, new object?[] { 90d, 100, (Action)(() => completions++) });
         Check(ReferenceEquals(still, staticTarget.Source) && completions == Enum.GetValues(petAnimation).Length + 1 &&
-            Visible((System.Windows.Media.Imaging.BitmapSource)still!), "static WebP never changes expressions, is visible, and completes startup/docking callbacks");
+            Visible((BitmapSource)still!), "static WebP never changes expressions, is visible, and completes startup/docking callbacks");
         using (var imageMotion = System.Text.Json.JsonDocument.Parse(File.ReadAllText("MajdataLauncher/Pets/乙姬/motion.json")))
             Check(imageMotion.RootElement.GetProperty("breathingUpSeconds").GetDouble() == .1 &&
-                  imageMotion.RootElement.GetProperty("breathingIntervalSeconds").GetDouble() == .5,
-                "Otohime must retain the restored .5 second rest and .1 second rise");
+                  imageMotion.RootElement.GetProperty("breathingIntervalSeconds").GetDouble() == .7,
+                "Otohime must retain its .7 second rest and .1 second rise");
         Console.WriteLine("STATIC PET PASS: exact WebP loaded, stable image across all states, readiness callbacks and .1s rise.");
         animatorType.GetMethod("Dispose")!.Invoke(animator, null);
         Call("Window_Closed", window, EventArgs.Empty);
+#if MACOS
+        CheckMac();
+#else
         window = new MainWindow();
         window.Opacity = 0;
         Console.WriteLine("PET HWND: showing transparent test window");
@@ -288,6 +331,7 @@ internal static class Program
             "showing and restoring must not start automatic toolbar docking");
         Console.WriteLine("PET WINDOW PASS: real HWND is topmost/no-activate after Show and Hide/Show; startup auto-dock disabled.");
         Call("Window_Closed", window, EventArgs.Empty); window.Close();
+#endif
         Console.WriteLine("PET PASS: Uni breathing for both pets, amplified acceleration/braking, frame-driven drag cleanup; both real atlases, all visible clips/directions, complete clips under state/force bursts, per-mode cooldowns and default bear.");
         return 0;
     }

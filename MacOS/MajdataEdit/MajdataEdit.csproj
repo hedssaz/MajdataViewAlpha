@@ -18,11 +18,10 @@
         <Copyright>Copyright © 2021</Copyright>
         <RepoRoot>$(MSBuildThisFileDirectory)../../</RepoRoot>
         <EditRoot>$(RepoRoot)MajdataEdit/</EditRoot>
-        <!-- Unsigned third-party binaries; override with -p:BassDirectory=... on another machine. -->
-        <BassDirectory Condition="'$(BassDirectory)' == ''">/Applications/MajdataPlay.app/Contents/PlugIns/</BassDirectory>
     </PropertyGroup>
     <ItemGroup>
-        <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+        <PackageReference Include="Avalonia.Native" Version="12.2.2" />
+        <PackageReference Include="Avalonia.HarfBuzz" Version="12.2.2" />
         <PackageReference Include="Avalonia.Skia" Version="12.2.2" />
         <PackageReference Include="Avalonia.Themes.Simple" Version="12.2.2" />
         <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
@@ -36,6 +35,7 @@
         <PackageReference Include="TagLibSharp" Version="2.3.0" />
     </ItemGroup>
     <ItemGroup>
+        <Compile Include="../MajdataLauncher/AppBundles.cs" Link="AppBundles.cs" />
         <Compile Include="../Compat/Drawing/*.cs" Link="Compat/Drawing/%(Filename)%(Extension)" />
         <Compile Include="../Compat/Wpf/*.cs" Link="Compat/Wpf/%(Filename)%(Extension)" />
         <!-- The onset tools and the paired entrance animation are not part of the macOS editor. -->
@@ -61,12 +61,12 @@
         <Content Include="$(RepoRoot)Fonts/**" Exclude="$(RepoRoot)Fonts/**/._*;$(RepoRoot)Fonts/**/.DS_Store" Link="Fonts/%(RecursiveDir)%(Filename)%(Extension)" />
         <Content Include="$(RepoRoot)Skin/**/*.png" Exclude="$(RepoRoot)Skin/**/._*" Link="Skin/%(RecursiveDir)%(Filename)%(Extension)" />
         <!-- The checker's own sources; the rest of that folder is a Windows Python runtime. -->
-        <Content Include="$(EditRoot)tools/MaiMuriDX/lib/*.py;$(EditRoot)tools/MaiMuriDX/lib/config.json;$(EditRoot)tools/MaiMuriDX/lib/LICENSE.txt"
+        <Content Include="$(EditRoot)tools/MaiMuriDX/lib/*.py;$(EditRoot)tools/MaiMuriDX/lib/config.json"
                  Exclude="$(EditRoot)tools/**/._*;$(EditRoot)tools/**/*.pyc" Link="tools/MaiMuriDX/lib/%(Filename)%(Extension)" />
         <Content Include="$(EditRoot)tools/MaiMuriDX/lib/svg/**" Exclude="$(EditRoot)tools/**/._*;$(EditRoot)tools/**/*.pyc"
                  Link="tools/MaiMuriDX/lib/svg/%(RecursiveDir)%(Filename)%(Extension)" />
         <Content Update="@(Content)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-        <Content Include="$(BassDirectory)libbass.dylib;$(BassDirectory)libbass_fx.dylib" Link="%(Filename)%(Extension)"
-                 Condition="Exists('$(BassDirectory)libbass.dylib')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+        <Content Include="../Bass/*.dylib" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
+    <Import Project="../BundleHost.targets" />
 </Project>

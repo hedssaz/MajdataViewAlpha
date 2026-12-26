@@ -1,0 +1,58 @@
+<wpf:Window x:Class="MajdataLauncher.MainWindow"
+            xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:wpf="clr-namespace:System.Windows"
+            xmlns:controls="clr-namespace:System.Windows.Controls"
+            Title="Majdata Pet"
+            WindowWidth="190" WindowHeight="216"
+            WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+            ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
+            ShowActivated="False" Focusable="False">
+    <Grid x:Name="PetRoot" Background="Transparent" Cursor="Hand">
+        <Grid.ContextMenu>
+            <controls:ContextMenu x:Name="PetMenu">
+                <MenuItem x:Name="LaunchMenuItem" Click="Launch_Click" />
+                <MenuItem Header="新建独立 Edit + View" Click="NewSession_Click" />
+                <MenuItem Header="Edit + View 实例列表" Click="Sessions_Click" />
+                <MenuItem Header="多窗口控制台…" Click="MultiControl_Click" />
+                <MenuItem Header="连接联机写谱服务器…" Click="JoinRoom_Click" />
+                <MenuItem x:Name="OpenFolderMenuItem" Click="OpenFolder_Click" />
+                <Separator />
+                <MenuItem x:Name="ExitMenuItem" Click="Close_Click" />
+            </controls:ContextMenu>
+        </Grid.ContextMenu>
+
+        <Image x:Name="PetPreviousImage" Width="168" Height="182" VerticalAlignment="Bottom" Margin="0,0,0,22"
+               Stretch="Uniform" Opacity="0" IsVisible="False" IsHitTestVisible="False" />
+        <Grid x:Name="PetMotionHost" Width="168" Height="182" VerticalAlignment="Bottom" Margin="0,0,0,22" RenderTransformOrigin="50%,15%">
+            <Grid.RenderTransform><RotateTransform /></Grid.RenderTransform>
+            <Image x:Name="PetImage" Width="168" Height="182" VerticalAlignment="Bottom"
+                   Stretch="Uniform" IsHitTestVisible="False" RenderTransformOrigin="50%,100%">
+                <Image.RenderTransform><ScaleTransform ScaleY="1" /></Image.RenderTransform>
+            </Image>
+        </Grid>
+
+        <Grid x:Name="SpeechBubbleHost" HorizontalAlignment="Left" VerticalAlignment="Top"
+              MaxWidth="176" Margin="4,2,4,0" IsVisible="False" IsHitTestVisible="False">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="8" />
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0" Padding="10,6" CornerRadius="11"
+                    Background="#F7FFFFFF" BorderBrush="#5537424D" BorderThickness="1">
+                <TextBlock x:Name="SpeechText" Foreground="#FF26313B" FontSize="11.5"
+                           TextWrapping="Wrap" TextAlignment="Left" />
+            </Border>
+            <Path Grid.Row="1" HorizontalAlignment="Left" Margin="22,-1,0,0"
+                  Data="M 0,0 L 12,0 L 9,8 Z" Fill="#F7FFFFFF"
+                  Stroke="#5537424D" StrokeThickness="1" />
+        </Grid>
+
+        <Border x:Name="StatusBorder" VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                MaxWidth="126" Margin="6,0,6,3" Padding="9,3"
+                CornerRadius="9" Background="#A622262B" IsHitTestVisible="False">
+            <TextBlock x:Name="StatusText"
+                       Foreground="#FFF2F5F7" FontSize="10.5" TextWrapping="NoWrap"
+                       TextAlignment="Center" />
+        </Border>
+    </Grid>
+</wpf:Window>

@@ -11,6 +11,12 @@ public static class RuntimeFontFiles
     public static string DirectoryPath => FontFiles.DirectoryForApplication(
         Path.GetDirectoryName(UnityEngine.Application.dataPath));
 
+    // Noto Sans SC ships inside the player only; the Fonts folder does not contain it.
+    private static TMP_FontAsset notoSansSC;
+    public static TMP_FontAsset NotoSansSC => notoSansSC != null
+        ? notoSansSC
+        : notoSansSC = TMP_FontAsset.CreateFontAsset(UnityEngine.Resources.Load<UnityEngine.Font>("Fonts/NotoSansSC-VF"));
+
     public static TMP_FontAsset Load(string requested, string chartDirectory = null)
     {
         var path = FontFiles.Resolve(requested, DirectoryPath, chartDirectory);

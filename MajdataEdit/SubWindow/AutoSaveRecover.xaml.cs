@@ -75,6 +75,7 @@ public partial class AutoSaveRecover : Window
     {
         var item = (ListBoxItem)sender;
         currentSelectedIndex = int.Parse(item.Name.Substring(4));
+        Btn_Recover.IsEnabled = true;
 
         var currentRecoverItem = RecoverList[currentSelectedIndex];
 
@@ -241,9 +242,8 @@ public partial class AutoSaveRecover : Window
 
         if (result == MessageBoxResult.No) return;
 
-        Recoverer.RecoverFile(currentItem.Item1);
-        ((MainWindow)Owner).OpenFile(currentItem.Item1.RawPath!);
-        Close();
+        if (((MainWindow)Owner).RestoreChartFile(currentItem.Item1.RawPath!, () => Recoverer.RecoverFile(currentItem.Item1)))
+            Close();
     }
 
     private void Btn_Cancel_Click(object sender, RoutedEventArgs e)

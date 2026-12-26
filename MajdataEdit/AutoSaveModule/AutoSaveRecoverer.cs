@@ -4,63 +4,63 @@
 */
 
 using System.IO;
+using MajdataCore;
+using Newtonsoft.Json;
 
 namespace MajdataEdit.AutoSaveModule;
 
 public class AutoSaveRecoverer : IAutoSaveRecoverer
 {
     private readonly IAutoSaveContext globalContext = new GlobalAutoSaveContext();
-    private readonly IAutoSaveIndexManager globalIndex;
     private readonly IAutoSaveContext localContext = new LocalAutoSaveContext();
-    private readonly IAutoSaveIndexManager localIndex;
-
-    public AutoSaveRecoverer()
-    {
-        localIndex = new AutoSaveIndexManager(AutoSaveManager.LOCAL_AUTOSAVE_MAX_COUNT);
-        try
-        {
-            localIndex.ChangePath(localContext.GetSavePath());
-        }
-        catch (LocalDirNotOpenYetException)
-        {
-        }
-
-        globalIndex = new AutoSaveIndexManager(AutoSaveManager.GLOBAL_AUTOSAVE_MAX_COUNT);
-        globalIndex.ChangePath(globalContext.GetSavePath());
-    }
 
     public List<AutoSaveIndex.FileInfo> GetLocalAutoSaves()
     {
-        var result = new List<AutoSaveIndex.FileInfo>();
-
         try
         {
-            localIndex.ChangePath(localContext.GetSavePath());
+            var files = Collect(localContext.GetSavePath(), AutoSaveManager.LOCAL_AUTOSAVE_MAX_COUNT);
+            // The chart folder may have been moved or copied since.
+            foreach (var file in files) file.RawPath = MainWindow.maidataDir;
+            return files;
         }
         catch (LocalDirNotOpenYetException)
         {
-            return result;
+            return new List<AutoSaveIndex.FileInfo>();
         }
-
-        result.AddRange(localIndex.GetFileInfos());
-        result.Sort(delegate(AutoSaveIndex.FileInfo f1, AutoSaveIndex.FileInfo f2)
-        {
-            return f2.SavedTime.CompareTo(f1.SavedTime);
-        });
-
-        return result;
     }
 
     public List<AutoSaveIndex.FileInfo> GetGlobalAutoSaves()
     {
-        var result = new List<AutoSaveIndex.FileInfo>();
-        result.AddRange(globalIndex.GetFileInfos());
-        result.Sort(delegate(AutoSaveIndex.FileInfo f1, AutoSaveIndex.FileInfo f2)
-        {
-            return f2.SavedTime.CompareTo(f1.SavedTime);
-        });
+        return Collect(globalContext.GetSavePath(), AutoSaveManager.GLOBAL_AUTOSAVE_MAX_COUNT);
+    }
 
-        return result;
+    // Every session saves into a folder of its own, so what a crashed one left behind is beside the
+    // folder of this session. Sessions that still run keep their autosaves to themselves.
+    private static List<AutoSaveIndex.FileInfo> Collect(string ownFolder, int maxCount)
+    {
+        var result = new List<AutoSaveIndex.FileInfo>();
+        var current = AlphaSession.Current;
+        var root = current == null ? ownFolder : Path.GetDirectoryName(ownFolder)!;
+        if (!Directory.Exists(root)) return result;
+
+        var running = AlphaSession.List()
+            .Where(session => session.Id != current?.Id && AlphaSession.IsProcess(session.EditPid, session.EditStart))
+            .Select(session => session.Id).ToHashSet();
+        foreach (var folder in Directory.GetDirectories(root).Append(root))
+        {
+            var indexPath = Path.Combine(folder, ".index.json");
+            if (running.Contains(Path.GetFileName(folder)) || !File.Exists(indexPath)) continue;
+            AutoSaveIndex? index;
+            try { index = JsonConvert.DeserializeObject<AutoSaveIndex>(File.ReadAllText(indexPath)); }
+            // A crash can interrupt the writing of an index.
+            catch (JsonException) { continue; }
+            foreach (var file in index?.FilesInfo ?? new List<AutoSaveIndex.FileInfo>())
+            {
+                file.FileName = Path.Combine(folder, Path.GetFileName(file.FileName!));
+                if (File.Exists(file.FileName)) result.Add(file);
+            }
+        }
+        return result.OrderByDescending(file => file.SavedTime).Take(maxCount).ToList();
     }
 
     public List<AutoSaveIndex.FileInfo> GetAllAutoSaves()
@@ -89,12 +89,10 @@ public class AutoSaveRecoverer : IAutoSaveRecoverer
 
         try
         {
-            // Delete the previous backup, if any.
-            if (File.Exists(backupMaidataPath)) File.Delete(backupMaidataPath);
-            // Back up maidata before recovery.
-            File.Move(rawMaidataPath, backupMaidataPath);
+            // Back up maidata before recovery, replacing the previous backup.
+            File.Copy(rawMaidataPath, backupMaidataPath, true);
             // Restore the autosaved maidata to its original directory.
-            File.Copy(autosaveMaidataPath!, rawMaidataPath);
+            File.Copy(autosaveMaidataPath!, rawMaidataPath, true);
         }
         catch
         {

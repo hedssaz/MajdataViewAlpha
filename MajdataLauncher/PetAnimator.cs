@@ -54,8 +54,12 @@ internal sealed class PetAnimator : IDisposable
 
     public void LoadStaticImage(string path)
     {
+#if MACOS
+        using Stream stream = File.OpenRead(path); // Skia reads WebP itself.
+#else
         using Stream stream = Path.GetExtension(path).Equals(".webp", StringComparison.OrdinalIgnoreCase)
             ? DecodeWebp(path) : File.OpenRead(path);
+#endif
         var image = new BitmapImage();
         image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad; image.StreamSource = stream; image.EndInit(); image.Freeze();
         frameTimer.Stop(); animationGeneration++; completed = null;
@@ -65,6 +69,7 @@ internal sealed class PetAnimator : IDisposable
         ApplySource(image);
     }
 
+#if !MACOS
     private static MemoryStream DecodeWebp(string path)
     {
         var ffmpeg = Path.Combine(MajdataCore.AlphaSession.InstallRoot, "App", "MajdataView", "MajdataView_Data", "StreamingAssets", "ffmpeg.exe");
@@ -81,6 +86,7 @@ internal sealed class PetAnimator : IDisposable
         data.Position = 0;
         return data;
     }
+#endif
 
     public bool LoadAtlas(string path)
     {

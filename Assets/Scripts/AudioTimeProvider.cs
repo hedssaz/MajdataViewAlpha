@@ -7,6 +7,9 @@ public class AudioTimeProvider : MonoBehaviour
     // Playback runs at 120 fps in builds and 60 in the Unity editor, where fixed per-frame
     // overhead makes 120 fps stutter. Judgement uses FixedUpdate; recording uses captureFramerate.
     private static int PlaybackFrameRate => Application.isEditor ? 60 : 120;
+    // A frame timer drifts against the 120 Hz display and shows some frames twice, so the
+    // macOS player follows the display instead. Recording must run unthrottled.
+    private static int PlaybackVSync => Application.platform == RuntimePlatform.OSXPlayer ? 1 : 0;
     public float AudioTime; //notes get this value
     public bool isStart;
     public bool isRecord;
@@ -52,7 +55,7 @@ public class AudioTimeProvider : MonoBehaviour
     private void Awake()
     {
         gameObject.AddComponent<ViewFpsDisplay>();
-        QualitySettings.vSyncCount = 0;
+        QualitySettings.vSyncCount = PlaybackVSync;
         Application.targetFrameRate = PlaybackFrameRate;
     }
 
@@ -163,6 +166,7 @@ public class AudioTimeProvider : MonoBehaviour
         // unnecessarily force low-resolution exports to run in real time.
         Time.captureFramerate = recordingFrameRate;
         Application.targetFrameRate = -1;
+        QualitySettings.vSyncCount = 0;
         startTime = Time.time + introDuration;
         recordingFirstFrame = Time.frameCount;
         recordingIntroDuration = introDuration;
@@ -218,6 +222,7 @@ public class AudioTimeProvider : MonoBehaviour
         if (!isRecord)
             return;
         Application.targetFrameRate = PlaybackFrameRate;
+        QualitySettings.vSyncCount = PlaybackVSync;
         Time.captureFramerate = 0;
         Time.timeScale = 1f;
         isRecord = false;

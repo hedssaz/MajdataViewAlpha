@@ -30,6 +30,10 @@ public sealed class AutoSaveManager
     /// </summary>
     private bool isFileChanged;
 
+    /// <summary>
+    ///     Returns the maidata text as it is in the editor now. Called on the timer thread.
+    /// </summary>
+    internal Func<string> CaptureText = SimaiProcess.ExportText;
 
     /// <summary>
     ///     Constructor.
@@ -81,11 +85,19 @@ public sealed class AutoSaveManager
         // Skip autosave if the file has not changed.
         if (!isFileChanged) return;
 
-        // Perform autosave.
-        foreach (var saver in autoSavers) saver.DoAutoSave();
-
-        // Mark the changes as saved.
+        // Mark the changes as saved first, so that typing during the save counts for the next one.
         isFileChanged = false;
+        try
+        {
+            // Perform autosave.
+            var text = CaptureText();
+            foreach (var saver in autoSavers) saver.DoAutoSave(text);
+        }
+        catch
+        {
+            isFileChanged = true;
+            throw;
+        }
     }
 
     public void SetAutoSaveEnable(bool enabled)

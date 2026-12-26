@@ -6,9 +6,11 @@ using MajdataLauncher.Models;
 
 namespace MajdataLauncher;
 
-internal sealed class LauncherService
+internal sealed partial class LauncherService
 {
-    private readonly string baseDirectory = AppContext.BaseDirectory;
+    // Settings and pets. macOS separates everything writable from the programs.
+    internal static string DataDirectory => OperatingSystem.IsMacOS() ? MajdataCore.AlphaSession.InstallRoot : AppContext.BaseDirectory;
+    private readonly string baseDirectory = DataDirectory;
     public LauncherSettings Settings { get; }
 
     private static string L(string key, params object[] args) => LauncherLocalization.Text(key, args);
@@ -29,9 +31,18 @@ internal sealed class LauncherService
         var session = MajdataCore.AlphaSession.Create();
         using var view = session.StartProcess(viewPath, true, startupOrigin: startupOrigin);
         try { using var edit = session.StartProcess(editPath, false, startupOrigin: startupOrigin); }
-        catch { view.CloseMainWindow(); throw; }
+        catch
+        {
+#if MACOS
+            CloseView(session);
+#else
+            view.CloseMainWindow();
+#endif
+            throw;
+        }
     }
 
+#if !MACOS
     public async Task LaunchAsync(IProgress<string> progress, CancellationToken cancellationToken, string? startupOrigin = null)
     {
         if (!IsUsableEditorRunning())
@@ -85,6 +96,8 @@ internal sealed class LauncherService
         progress.Report(L("ReadyAll"));
     }
 
+#endif
+
     private LauncherSettings LoadSettings()
     {
         var path = Path.Combine(baseDirectory, "launcher.json");
@@ -121,6 +134,7 @@ internal sealed class LauncherService
         }
     }
 
+#if !MACOS
     private string? ResolveExecutable(string configured, IEnumerable<string> candidates)
     {
         var candidatePaths = candidates.Select(Path.GetFullPath).ToList();
@@ -227,6 +241,8 @@ internal sealed class LauncherService
         }
         throw new TimeoutException(L("ViewPortTimeout", port, timeout.TotalSeconds));
     }
+
+#endif
 
     private static JsonSerializerOptions JsonOptions() => new()
     {

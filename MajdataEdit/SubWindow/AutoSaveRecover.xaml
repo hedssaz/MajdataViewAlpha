@@ -85,7 +85,7 @@
 
             <StackPanel Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal"
                         HorizontalAlignment="Center" VerticalAlignment="Center">
-                <Button Content="{lex:Loc Key=RecoverThis}" Click="Btn_Recover_Click" Margin="0,0,5,0" FontSize="15"
+                <Button x:Name="Btn_Recover" IsEnabled="False" Content="{lex:Loc Key=RecoverThis}" Click="Btn_Recover_Click" Margin="0,0,5,0" FontSize="15"
                         Padding="4" />
                 <Button Content="{lex:Loc Key=Cancel}" Click="Btn_Cancel_Click" Margin="5,0,0,0" FontSize="15"
                         Padding="4" />

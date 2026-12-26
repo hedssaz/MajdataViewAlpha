@@ -22,7 +22,12 @@ build() { # name configure-arguments...
     local name="$1"; shift
     [[ -f "$work/log/$name.done" ]] && return
     echo "Building $name"
-    ( cd "$work/src/$name" && ./configure "$@" && make -j"$jobs" && make install ) >"$work/log/$name.log" 2>&1 ||
+    (
+        cd "$work/src/$name" && ./configure "$@" || exit 1
+        # These files put the options into the programs, which must not name folders of this machine.
+        for config in config.h vpx_config.c; do [[ ! -f $config ]] || sed -i '' "s|$root/||g" $config; done
+        make -j"$jobs" && make install
+    ) >"$work/log/$name.log" 2>&1 ||
         { echo "$name failed:"; tail -25 "$work/log/$name.log"; exit 1; }
     touch "$work/log/$name.done"
 }
@@ -58,4 +63,5 @@ build ffmpeg --prefix="$work" --arch=arm64 --cc=clang --pkg-config-flags=--stati
 if otool -L "$work/bin/ffmpeg" "$work/bin/ffprobe" | grep -E '^\s' | grep -vE '^\s+(/usr/lib|/System)/'; then
     echo "ffmpeg links outside the system"; exit 1
 fi
+if grep -qF "$root" "$work/bin/ffmpeg" "$work/bin/ffprobe"; then echo "ffmpeg contains the path of this folder"; exit 1; fi
 echo "Built $work/bin/ffmpeg"

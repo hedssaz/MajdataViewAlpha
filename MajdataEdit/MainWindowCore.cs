@@ -314,7 +314,7 @@ public partial class MainWindow : Window
         RefreshChartFiles();
         timelineAudioSourcePath = resolvedTimelineAudio;
         var audioPath = timelineAudioSourcePath ?? originalAudioPath;
-        SafeTerminationDetector.Of().ChangePath(maidataDir);
+        if (!IsBatchWorker) SafeTerminationDetector.Of().ChangePath(maidataDir);
         SetRawFumenText("");
         if (bgmStream != -1024)
         {
@@ -468,14 +468,8 @@ public partial class MainWindow : Window
                 SimaiProcess.Serialize(source);
             chartParsePending = false;
 
-            var errors = ValidateTimingsForView(SimaiProcess.notelist);
+            var errors = AddCommandErrors(ValidateTimingsForView(SimaiProcess.notelist), source);
             RefreshStaticMuri();
-            errors.AddRange(SimaiProcess.ValidateAlphaCommands(source)
-                .Select(error => new BasicParseError(error.PositionX, error.PositionY, error.Message, "指令参数")));
-            errors = errors
-                .GroupBy(error => (error.PositionY, error.PositionX))
-                .Select(group => group.First())
-                .ToList();
             if (suppressActiveSlot)
                 errors = SuppressActiveTimingSlotErrors(errors);
             if (errors.Count > 0)
@@ -3684,7 +3678,7 @@ public partial class MainWindow : Window
             pausedTimelinePreviewRequested ||
             previewToDrain is { IsCompleted: false };
         CancelNotePreview();
-        var scrubStopToDrain = pendingScrubStop;
+        var scrubStopToDrain = pendingScrubStop is { IsCompleted: false } ? pendingScrubStop : null;
         viewControlGeneration++;
         pausePending = false;
         stopPending = false;
@@ -3709,6 +3703,22 @@ public partial class MainWindow : Window
         PlayAndPauseButton.Content = "  ▌▌ ";
         TimelinePlayAndPauseButton.Content = " ▌▌";
 
+        try
+        {
+            StartPlayback(playMethod, playGeneration, CusorTime,
+                previewToDrain, scrubStopToDrain, resumeFromTimelinePreview);
+        }
+        catch (Exception error) { ReportFailedPlaybackStart(playGeneration, error); }
+    }
+
+    private void StartPlayback(
+        PlayMethod playMethod,
+        int playGeneration,
+        double CusorTime,
+        Task<bool>? previewToDrain,
+        Task<bool>? scrubStopToDrain,
+        bool resumeFromTimelinePreview)
+    {
         // TODO: Moeying, update generateSoundEffect and remove the following line.
         var isOpIncluded = playMethod == PlayMethod.Normal ? false : true;
 
@@ -3772,7 +3782,7 @@ public partial class MainWindow : Window
                         playMethod,
                         controlGeneration: playGeneration));
                 pendingPlaySend = opSend;
-                Task.Run(async () =>
+                WatchPlaybackStart(playGeneration, async () =>
                 {
                     if (!await opSend)
                     {
@@ -3841,7 +3851,7 @@ public partial class MainWindow : Window
                             resumeFromTimelinePreview: false);
                     });
                     pendingPlaySend = continueSend;
-                    Task.Run(async () =>
+                    WatchPlaybackStart(playGeneration, async () =>
                     {
                         if (!await continueSend)
                         {
@@ -3885,7 +3895,7 @@ public partial class MainWindow : Window
                         return true;
                     });
                     pendingPlaySend = runSend;
-                    Task.Run(async () =>
+                    WatchPlaybackStart(playGeneration, async () =>
                     {
                         if (!await runSend)
                         {
@@ -3914,6 +3924,26 @@ public partial class MainWindow : Window
         DrawWave();
     }
 
+    /// <summary>
+    /// Runs what follows a play request off the UI thread. Nothing awaits it, so a failure is
+    /// reported here; otherwise the editor would go on showing playback that never started.
+    /// </summary>
+    private async void WatchPlaybackStart(int generation, Func<Task> start)
+    {
+        try { await Task.Run(start); }
+        catch (Exception error) { ReportFailedPlaybackStart(generation, error); }
+    }
+
+    private void ReportFailedPlaybackStart(int generation, Exception error)
+    {
+        if (generation != viewControlGeneration)
+            return;
+        RestoreFailedPlaybackStart(generation);
+        if (!IsBatchWorker)
+            MessageBox.Show(this, error.Message, GetLocalizedString("Error"),
+                MessageBoxButton.OK, MessageBoxImage.Error);
+    }
+
     private void RestoreFailedPlaybackStart(int generation)
     {
         if (generation != viewControlGeneration)
@@ -3921,7 +3951,10 @@ public partial class MainWindow : Window
 
         chartQueueCompletion?.TrySetResult(false);
 
+        flowPreviewActive = false;
+        flowPreviewAwaitingView = false;
         isPlaying = false;
+        renderingOffline = false;
         isPlan2Stop = false;
         pausePending = false;
         Op_Button.IsEnabled = true;
@@ -4416,17 +4449,9 @@ public partial class MainWindow : Window
                 previewFlow: true,
                 controlGeneration: flowControlGeneration));
         pendingPlaySend = flowSend;
-        Task.Run(async () =>
+        WatchPlaybackStart(flowControlGeneration, async () =>
         {
-            bool sent;
-            try
-            {
-                sent = await flowSend.ConfigureAwait(false);
-            }
-            catch
-            {
-                sent = false;
-            }
+            var sent = await flowSend.ConfigureAwait(false);
 
             var canStart = false;
             Dispatcher.Invoke(() =>
@@ -4648,27 +4673,15 @@ public partial class MainWindow : Window
     {
         if (previewToDrain != null)
         {
-            try
-            {
-                await previewToDrain.ConfigureAwait(false);
-            }
-            catch
-            {
-                return null;
-            }
+            try { await previewToDrain.ConfigureAwait(false); }
+            catch { /* A failed preview must not keep the chart from playing. */ }
         }
 
         if (scrubStopToDrain != null)
         {
-            try
-            {
-                if (!await scrubStopToDrain.ConfigureAwait(false))
-                    return null;
-            }
-            catch
-            {
+            // A refused Stop has already told the user.
+            if (!await scrubStopToDrain.ConfigureAwait(false))
                 return null;
-            }
             if (ReferenceEquals(pendingScrubStop, scrubStopToDrain))
                 pendingScrubStop = null;
         }
@@ -4700,42 +4713,13 @@ public partial class MainWindow : Window
         Task<bool>? playToDrain,
         Task<bool>? previewToDrain)
     {
-        if (previewToDrain != null)
+        // Older requests only have to be out of the way. The Stop goes out whatever became of them:
+        // a play that this scrub cancelled may already have loaded its chart in View.
+        foreach (var earlier in new[] { previewToDrain, previousStop, playToDrain })
         {
-            try
-            {
-                await previewToDrain.ConfigureAwait(false);
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
-        if (previousStop != null)
-        {
-            try
-            {
-                if (!await previousStop.ConfigureAwait(false))
-                    return false;
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
-        if (playToDrain != null && !ReferenceEquals(playToDrain, previousStop))
-        {
-            try
-            {
-                if (!await playToDrain.ConfigureAwait(false))
-                    return false;
-            }
-            catch
-            {
-                return false;
-            }
+            if (earlier == null) continue;
+            try { await earlier.ConfigureAwait(false); }
+            catch { /* Whoever sent it reports it. */ }
         }
 
         return sendRequestStop();
@@ -4891,11 +4875,15 @@ public partial class MainWindow : Window
         bool timelinePreview = false)
     {
         var jsonStruct = BuildSongDetailMajson();
-        var basicErrors = ValidateMajsonForView(jsonStruct);
-        if (basicErrors.Count > 0)
-            SetBasicParseErrors(basicErrors);
-        else
-            ClearBasicParseErrors();
+        // Playback sends from a worker thread, but the editor's document belongs to the UI thread.
+        var basicErrors = AddCommandErrors(ValidateMajsonForView(jsonStruct), Dispatcher.Invoke(GetRawFumenText));
+        Dispatcher.Invoke(() =>
+        {
+            if (basicErrors.Count > 0)
+                SetBasicParseErrors(basicErrors);
+            else
+                ClearBasicParseErrors();
+        });
 
         var path = MajdataCore.AlphaSession.ChartWorkFile(maidataDir, "majdata.json");
         jsonStruct.filePath = Path.Combine(maidataDir, "maidata.txt");
@@ -5106,6 +5094,14 @@ public partial class MainWindow : Window
 
     private static List<BasicParseError> ValidateMajsonForView(Majson majson)
         => ValidateTimingsForView(majson.timingList);
+
+    private static List<BasicParseError> AddCommandErrors(List<BasicParseError> noteErrors, string source)
+        => noteErrors
+            .Concat(SimaiProcess.ValidateAlphaCommands(source)
+                .Select(error => new BasicParseError(error.PositionX, error.PositionY, error.Message, "指令参数")))
+            .GroupBy(error => (error.PositionY, error.PositionX))
+            .Select(group => group.First())
+            .ToList();
 
     // Mirror View's per-timing parse errors in Edit diagnostics.
     private static List<BasicParseError> ValidateTimingsForView(IEnumerable<SimaiTimingPoint> timingList)

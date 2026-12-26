@@ -6,7 +6,6 @@ using UnityEngine;
 
 public partial class DisplayTimelineController
 {
-    private static TMP_FontAsset builtinNotoCaptionFont;
     private Canvas fileCaptionCanvas;
     private bool hasFileCaptions;
     private readonly Dictionary<int, TextMeshProUGUI> fileCaptionLabels = new();
@@ -26,7 +25,7 @@ public partial class DisplayTimelineController
         try
         {
             font = requested == "NotoSansSC"
-                ? (builtinNotoCaptionFont ??= TMP_FontAsset.CreateFontAsset(Resources.Load<Font>("Fonts/NotoSansSC-VF")))
+                ? RuntimeFontFiles.NotoSansSC
                 : RuntimeFontFiles.Load(CaptionFontFile(requested), chartDirectory);
         }
         catch (Exception error) { Debug.LogError("[TEXT 字体] " + error.Message); }

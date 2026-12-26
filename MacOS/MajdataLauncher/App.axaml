@@ -1,0 +1,71 @@
+<Application x:Class="MajdataLauncher.App"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Name="Majdata Pet"
+             RequestedThemeVariant="Dark">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://MajdataLauncher/Themes/SessionControls.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <SolidColorBrush x:Key="PanelBrush" Color="#EB20242B" />
+            <SolidColorBrush x:Key="PanelBorderBrush" Color="#564FC3D7" />
+            <SolidColorBrush x:Key="AccentBrush" Color="#FF4FC3D7" />
+            <!-- The colours SessionTheme falls back to, for the control themes that look them up by key. -->
+            <SolidColorBrush x:Key="WindowBackground" Color="#FF20242B" />
+            <SolidColorBrush x:Key="ButtonForeground" Color="#FFF4F7FA" />
+            <SolidColorBrush x:Key="HelperForeground" Color="#FFADB4C0" />
+            <SolidColorBrush x:Key="ButtonsBackground" Color="#FF343A43" />
+            <SolidColorBrush x:Key="PreviewBackground" Color="#FF272C34" />
+            <SolidColorBrush x:Key="SelectionBackground" Color="#FF376F91" />
+            <SolidColorBrush x:Key="ScrollThumb" Color="#FF59616E" />
+            <SolidColorBrush x:Key="ScrollTrack" Color="#FF2A2E35" />
+            <MenuFlyout x:Key="TextBoxContextFlyout">
+                <MenuItem Header="剪切" Command="{Binding $parent[TextBox].Cut}" IsEnabled="{Binding $parent[TextBox].CanCut}" />
+                <MenuItem Header="复制" Command="{Binding $parent[TextBox].Copy}" IsEnabled="{Binding $parent[TextBox].CanCopy}" />
+                <MenuItem Header="粘贴" Command="{Binding $parent[TextBox].Paste}" IsEnabled="{Binding $parent[TextBox].CanPaste}" />
+            </MenuFlyout>
+            <ControlTheme x:Key="{x:Type Button}" TargetType="Button">
+                <Setter Property="Foreground" Value="#FFF4F7FA" />
+                <Setter Property="Background" Value="#FF343A43" />
+                <Setter Property="BorderBrush" Value="#665EC9DB" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Padding" Value="10,5" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border x:Name="Root" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+                <Style Selector="^:pointerover /template/ Border#Root"><Setter Property="Background" Value="#FF414956" /></Style>
+                <Style Selector="^:pressed /template/ Border#Root"><Setter Property="Background" Value="#FF2A3038" /></Style>
+            </ControlTheme>
+            <!-- The simple theme ignores the content alignment, which the one-line fields rely on. -->
+            <ControlTheme x:Key="{x:Type ScrollViewer}" TargetType="ScrollViewer">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="*,Auto" Background="{TemplateBinding Background}">
+                            <ScrollContentPresenter x:Name="PART_ContentPresenter" Padding="{TemplateBinding Padding}"
+                                                    HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                    VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}">
+                                <ScrollContentPresenter.GestureRecognizers>
+                                    <ScrollGestureRecognizer CanHorizontallyScroll="{Binding CanHorizontallyScroll, ElementName=PART_ContentPresenter}"
+                                                             CanVerticallyScroll="{Binding CanVerticallyScroll, ElementName=PART_ContentPresenter}" />
+                                </ScrollContentPresenter.GestureRecognizers>
+                            </ScrollContentPresenter>
+                            <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1" Orientation="Vertical" />
+                            <ScrollBar x:Name="PART_HorizontalScrollBar" Grid.Row="1" Orientation="Horizontal" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter>
+            </ControlTheme>
+        </ResourceDictionary>
+    </Application.Resources>
+    <Application.Styles>
+        <SimpleTheme />
+    </Application.Styles>
+</Application>

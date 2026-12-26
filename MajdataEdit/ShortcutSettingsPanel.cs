@@ -85,6 +85,8 @@ internal sealed class ShortcutSettingsPanel : Window
 #if MACOS
             // The editor's own fonts draw the modifier symbols far too small.
             input.FontFamily = FontFamily.Default;
+            // The template draws a focused field with the accent, not with BorderBrush.
+            input.Resources["AccentBrush"] = Brushes.DodgerBlue;
 #endif
             Grid.SetColumn(input, 1); row.Children.Add(input);
             inputs[fieldName] = input;

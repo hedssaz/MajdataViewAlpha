@@ -361,7 +361,7 @@ public partial class RecordVideoWindow : Window
 #endif
             }
 
-            StatusText.Text = L("RecordDone");
+            StatusText.Text = L("RecordDone", "outputs/" + runs[^1].FileName);
         }
         finally
         {

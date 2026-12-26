@@ -230,15 +230,8 @@ public partial class MainWindow : Window
 
         #region Abnormal termination handling
 
+        AutoSaveManager.Of().CaptureText = () => Dispatcher.Invoke(CaptureRoomText);
         TraceStartup("timers wired");
-        var previousTerminationWasSafe = SafeTerminationDetector.Of().IsLastTerminationSafe();
-        var previousEditPath = !previousTerminationWasSafe &&
-                               File.Exists(SafeTerminationDetector.Of().RecordPath)
-            ? File.ReadAllText(SafeTerminationDetector.Of().RecordPath).Trim()
-            : string.Empty;
-        // Clear the previous run marker before opening a chart. initFromFile then
-        // creates the marker for this run, preserving crash recovery.
-        SafeTerminationDetector.Of().RecordProgramClose();
 #if MACOS
         if (ChartArgument is { } requestedChart)
         {
@@ -246,7 +239,7 @@ public partial class MainWindow : Window
         }
         else
 #endif
-        if (!previousTerminationWasSafe && !IsBatchWorker)
+        if (!IsBatchWorker && SafeTerminationDetector.Of().TakeCrashedChart() is { } crashedChart)
         {
             TraceStartup("recovery MessageBox shown");
             // Offer to open the recovery window after an abnormal exit.
@@ -254,11 +247,11 @@ public partial class MainWindow : Window
                 GetLocalizedString("Attention"), MessageBoxButton.YesNo);
             if (result == MessageBoxResult.Yes)
             {
-                if (previousEditPath.Length != 0)
+                if (crashedChart.Length != 0)
                     // Try to open the chart from the abnormal exit before showing the recovery page.
                     try
                     {
-                        initFromFile(previousEditPath);
+                        initFromFile(crashedChart);
                     }
                     catch (Exception error)
                     {
@@ -353,6 +346,9 @@ public partial class MainWindow : Window
         var viewProcesses = MajdataCore.AlphaSession.Current == null
             ? Process.GetProcessesByName("MajdataView").Where(p => !MajdataCore.AlphaSession.List().Any(s => s.ViewPid == p.Id && MajdataCore.AlphaSession.IsProcess(s.ViewPid, s.ViewStart))).ToArray()
             : paired == null ? Array.Empty<Process>() : new[] { paired };
+#if MACOS
+        var closeView = viewProcesses.Length > 0; // View never outlives its editor here.
+#else
         var closeView = batchWorkerClosing;
         if (viewProcesses.Length > 0 && !batchWorkerClosing)
         {
@@ -367,6 +363,7 @@ public partial class MainWindow : Window
             }
             closeView = result == MessageBoxResult.Yes;
         }
+#endif
 
         var petProcesses = Process.GetProcessesByName("MajdataEdit").Any(p => p.Id != Environment.ProcessId && !p.HasExited)
             ? Array.Empty<Process>() : Process.GetProcessesByName("MajdataLauncher");

@@ -14,15 +14,32 @@ using UnityEngine;
 public sealed class MacWindowBridge : MonoBehaviour
 {
     private const float PollInterval = 0.05f;
+    private const int EditorGoneChecks = 3;
     private string folder;
     private string publishedFrame;
     private float nextPoll;
+
+    // The bundle is an agent (LSUIElement), because a regular app takes the focus and a Dock tile
+    // as soon as its process starts, which batch workers must not do. Everything else becomes regular.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void LeaveAgentMode()
+    {
+        const long regular = 0;
+        if (AlphaSession.Current?.IsBackgroundWorker != true)
+            SendLong(Application(), Selector("setActivationPolicy:"), regular);
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Initialize()
     {
         PreventAppNap();
-        if (AlphaSession.Current == null) return;
+        AllowOversizedRecording();
+        if (AlphaSession.Current == null)
+        {
+            // Opened by hand: Launch Services does not bring an agent to the front.
+            SendBool(Application(), Selector("activateIgnoringOtherApps:"), true);
+            return;
+        }
         var bridge = new GameObject("macOS window bridge");
         DontDestroyOnLoad(bridge);
         bridge.AddComponent<MacWindowBridge>();
@@ -31,12 +48,44 @@ public sealed class MacWindowBridge : MonoBehaviour
     private void Awake()
     {
         folder = AlphaSession.Current.DirectoryPath;
+        StartCoroutine(QuitAfterEditor());
         if (!AlphaSession.Current.IsBackgroundWorker) return;
-        // Batch workers render normally but stay out of the Dock and off the screen.
-        const long accessory = 1;
-        SendLong(Application(), Selector("setActivationPolicy:"), accessory);
+        // Batch workers render normally but stay off the screen.
         var window = Window();
-        if (window != IntPtr.Zero) SendDouble(window, Selector("setAlphaValue:"), 0d);
+        if (window == IntPtr.Zero) return;
+        SendDouble(window, Selector("setAlphaValue:"), 0d);
+        SendBool(window, Selector("setIgnoresMouseEvents:"), true);
+    }
+
+    // Nothing can control this View once its Edit is gone, whether that crashed, was killed or just exited.
+    private IEnumerator QuitAfterEditor()
+    {
+        var manifest = Path.Combine(folder, "session.txt");
+        var interval = new WaitForSecondsRealtime(1f);
+        AlphaSession session = null;
+        var written = DateTime.MinValue;
+        var missing = 0;
+        while (missing < EditorGoneChecks)
+        {
+            yield return interval;
+            if (AlphaInstanceBadge.Recording) { missing = 0; continue; }
+            try
+            {
+                var changed = File.GetLastWriteTimeUtc(manifest);
+                if (changed != written)
+                {
+                    session = AlphaSession.Read(AlphaSession.Current.Id);
+                    written = changed;
+                }
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or TimeoutException or FormatException)
+            {
+                continue;
+            }
+            var registered = session != null && session.EditPid > 0;
+            missing = registered && !AlphaSession.IsProcess(session.EditPid, session.EditStart) ? missing + 1 : 0;
+        }
+        UnityEngine.Application.Quit();
     }
 
     private IEnumerator Start()
@@ -73,6 +122,7 @@ public sealed class MacWindowBridge : MonoBehaviour
             SendObject(window, Selector("setTitle:"), Text(value));
         else if (request == "view-activate")
         {
+            if (AlphaSession.Current.IsBackgroundWorker) return;
             SendBool(Application(), Selector("activateIgnoringOtherApps:"), true);
             SendObject(window, Selector("makeKeyAndOrderFront:"), IntPtr.Zero);
         }
@@ -124,6 +174,23 @@ public sealed class MacWindowBridge : MonoBehaviour
         Send(activity, Selector("retain"));
     }
 
+    private delegate CocoaRect ConstrainFrame(IntPtr window, IntPtr selector, CocoaRect frame, IntPtr screen);
+    private static ConstrainFrame constrain, constrainOriginal;
+
+    // AppKit shrinks titled windows to the screen, which would crop portrait and 4K recordings.
+    private static void AllowOversizedRecording()
+    {
+        var window = Window();
+        if (window == IntPtr.Zero) return;
+        var type = object_getClass(window);
+        var selector = Selector("constrainFrameRect:toScreen:");
+        var method = class_getInstanceMethod(type, selector);
+        constrainOriginal = Marshal.GetDelegateForFunctionPointer<ConstrainFrame>(method_getImplementation(method));
+        constrain = (target, name, frame, screen) =>
+            AlphaInstanceBadge.Recording ? frame : constrainOriginal(target, name, frame, screen);
+        class_replaceMethod(type, selector, Marshal.GetFunctionPointerForDelegate(constrain), method_getTypeEncoding(method));
+    }
+
     private static IntPtr Window()
     {
         var windows = Send(Application(), Selector("windows"));
@@ -159,6 +226,11 @@ public sealed class MacWindowBridge : MonoBehaviour
     private const string Runtime = "/usr/lib/libobjc.dylib";
     [DllImport(Runtime)] private static extern IntPtr objc_getClass(string name);
     [DllImport(Runtime)] private static extern IntPtr sel_registerName(string name);
+    [DllImport(Runtime)] private static extern IntPtr object_getClass(IntPtr target);
+    [DllImport(Runtime)] private static extern IntPtr class_getInstanceMethod(IntPtr type, IntPtr selector);
+    [DllImport(Runtime)] private static extern IntPtr method_getImplementation(IntPtr method);
+    [DllImport(Runtime)] private static extern IntPtr method_getTypeEncoding(IntPtr method);
+    [DllImport(Runtime)] private static extern IntPtr class_replaceMethod(IntPtr type, IntPtr selector, IntPtr implementation, IntPtr encoding);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern IntPtr Send(IntPtr target, IntPtr selector);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern IntPtr SendText(IntPtr target, IntPtr selector, byte[] value);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern IntPtr SendIndex(IntPtr target, IntPtr selector, ulong index);

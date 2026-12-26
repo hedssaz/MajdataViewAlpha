@@ -68,11 +68,41 @@ public partial class MainWindow
         document.Tab.ToolTip = document.Directory;
     }
 
-    private void InstallChartFromFile(string path, EditorSongAudio? preparedAudio)
+    private ChartDocument? FindChartDocument(ref string path)
     {
-        path = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        var document = chartDocuments.FirstOrDefault(item => string.Equals(item.Directory, path, StringComparison.OrdinalIgnoreCase));
-        if (document == activeChartDocument && document != null && !installingRoomSong) return;
+        var directory = path = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return chartDocuments.FirstOrDefault(item => string.Equals(item.Directory, directory, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Lets <paramref name="restoreFile"/> replace the chart file in a folder and loads the result,
+    /// also when that chart is already open. Returns false when nothing was restored.
+    /// </summary>
+    internal bool RestoreChartFile(string path, Func<bool> restoreFile)
+    {
+        var document = FindChartDocument(ref path);
+        if (document != null)
+        {
+            if (document != activeChartDocument) InstallChartFromFile(path, null);
+            if (document != activeChartDocument) return false;
+            FlushSongTools();
+            if (!isSaved && !AskSave()) return false;
+        }
+        var restored = false;
+        InstallChartFromFile(path, null, () =>
+        {
+            restored = restoreFile();
+            if (!restored) MessageBox.Show(this, "无法写入谱面文件，谱面没有改动：\n" + path, "自动保存恢复", MessageBoxButton.OK, MessageBoxImage.Error);
+            return restored;
+        });
+        return restored;
+    }
+
+    private void InstallChartFromFile(string path, EditorSongAudio? preparedAudio, Func<bool>? restoreFile = null)
+    {
+        var document = FindChartDocument(ref path);
+        var fromDisk = installingRoomSong || restoreFile != null;
+        if (document == activeChartDocument && document != null && !fromDisk) return;
         if (switchingChartDocument) return;
         if (recordVideoWindow?.IsRecording == true || gifExportWindow?.IsRecording == true || activeChartExport != null)
         {
@@ -104,6 +134,7 @@ public partial class MainWindow
             FlushSongTools();
             CaptureChartDocument();
             SaveSetting();
+            if (restoreFile != null && !restoreFile()) return;
             if (!installingRoomSong)
             {
                 guestChartPendingSave = document?.GuestPendingSave ?? false;
@@ -122,7 +153,7 @@ public partial class MainWindow
             wasMuriPlaying = false;
             dynamicDiagnostics.Clear(); DynamicMuriCount.Content = 0;
             ClearBasicParseErrors();
-            LoadChartFromFile(path, audio, installingRoomSong ? null : document);
+            LoadChartFromFile(path, audio, fromDisk ? null : document);
             if (!string.Equals(maidataDir, path, StringComparison.OrdinalIgnoreCase) || selectedDifficulty < 0) return;
             if (document == null)
             {

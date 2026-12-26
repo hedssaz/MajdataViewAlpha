@@ -62,7 +62,7 @@ public class FumenInfos
             else if (maidataTxt[i].StartsWith("&des="))
                 designer = GetValue(maidataTxt[i]);
             else if (maidataTxt[i].StartsWith("&first="))
-                first = float.Parse(GetValue(maidataTxt[i]));
+                SimaiProcess.TryReadOffset(GetValue(maidataTxt[i]), out first);
             else if (maidataTxt[i].StartsWith("&lv_") || maidataTxt[i].StartsWith("&inote_"))
                 for (var j = 1; j < 8 && i < maidataTxt.Length; j++)
                 {

@@ -571,17 +571,16 @@ public sealed class SongDetailTemplateView : MonoBehaviour
     private void LoadFonts()
     {
         titleFont ??= Resources.Load<Font>("Fonts/helveticanowtext-black") ??
-                      Font.CreateDynamicFontFromOSFont(new[] { "Arial" }, 32);
+                      SystemFonts.Create(32, "Arial");
         bodyFont ??= Resources.Load<Font>("Fonts/MicrosoftYaHei-Bold") ??
                      Resources.Load<Font>("Fonts/NotoSansSC-VF") ??
                      Resources.Load<Font>("Fonts/GenJyuuGothic-Monospace-Heavy") ??
-                     Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei UI", "Microsoft YaHei", "Arial" }, 32);
+                     SystemFonts.Create(32, "Microsoft YaHei UI", "Microsoft YaHei", "Arial Unicode MS", "Arial");
         levelFont ??= Resources.Load<Font>("Fonts/Allerta-Regular") ??
                       Resources.Load<Font>("Fonts/helveticanowtext-black") ?? titleFont;
         regularFont ??= Resources.Load<Font>("Fonts/Aileron-Regular") ??
                          Resources.Load<Font>("Fonts/helveticanowtext-black") ??
-                         Font.CreateDynamicFontFromOSFont(
-                             new[] { "Segoe UI", "Microsoft YaHei UI", "Arial" }, 32) ??
+                         SystemFonts.Create(32, "Segoe UI", "Microsoft YaHei UI", "Arial") ??
                          bodyFont;
     }
 

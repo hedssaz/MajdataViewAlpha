@@ -188,14 +188,13 @@ public partial class EditorSettingPanel : Window
 
     private void LoadPetChoices()
     {
-        // The launcher keeps its settings with the writable data, which macOS separates from the programs.
-        static IEnumerable<DirectoryInfo> Parents(string path)
-        {
-            var directory = new DirectoryInfo(path);
-            for (var depth = 0; depth < 10 && directory != null; depth++, directory = directory.Parent) yield return directory;
-        }
+#if MACOS
+        var petsRoot = Directory.Exists(MajdataMac.AppBundles.PetsFolder) ? MajdataMac.AppBundles.PetsFolder : null;
+        launcherSettingsPath = MajdataMac.AppBundles.LauncherSettings;
+#else
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
         string? petsRoot = null;
-        foreach (var directory in Parents(MajdataCore.AlphaSession.DataFolder(AppContext.BaseDirectory)).Concat(Parents(AppContext.BaseDirectory)))
+        for (var depth = 0; depth < 10 && directory != null; depth++, directory = directory.Parent)
         {
             var candidate = Path.Combine(directory.FullName, "Pets");
             if (Directory.Exists(candidate) && File.Exists(Path.Combine(directory.FullName, "launcher.json")))
@@ -207,6 +206,7 @@ public partial class EditorSettingPanel : Window
             candidate = Path.Combine(directory.FullName, "MajdataLauncher", "Pets");
             if (petsRoot == null && Directory.Exists(candidate)) petsRoot = candidate;
         }
+#endif
         var choices = new List<PetChoice>();
         var errors = new List<string>();
         if (petsRoot != null)
@@ -225,7 +225,7 @@ public partial class EditorSettingPanel : Window
         if (choices.Count == 0) choices.Add(new PetChoice("dilaxiong", "迪拉熊"));
         PetComboBox.ItemsSource = choices;
         if (errors.Count > 0) MessageBox.Show(this, string.Join("\n", errors), "桌宠素材");
-        if (launcherSettingsPath != null)
+        if (File.Exists(launcherSettingsPath))
         {
             try
             {
@@ -248,7 +248,7 @@ public partial class EditorSettingPanel : Window
             string.Equals(choice.Id, savedPetId, StringComparison.OrdinalIgnoreCase)) return;
         try
         {
-            var json = JsonNode.Parse(File.ReadAllText(launcherSettingsPath)) as JsonObject ?? new JsonObject();
+            var json = (File.Exists(launcherSettingsPath) ? JsonNode.Parse(File.ReadAllText(launcherSettingsPath)) : null) as JsonObject ?? new JsonObject();
             json["pet"] = choice.Id;
             json["petSelectionVersion"] = 1;
             var temporaryPath = launcherSettingsPath + ".tmp-" + Guid.NewGuid().ToString("N");

@@ -97,8 +97,12 @@ public partial class App : Application
             return;
         }
 
+        // Reflection and tasks wrap the exception that says what went wrong.
+        var error = e.Exception;
+        while (error is System.Reflection.TargetInvocationException or TypeInitializationException or AggregateException &&
+               error.InnerException is { } cause) error = cause;
         MessageBox.Show(
-            e.Exception.Source + " At:\n" + e.Exception.Message + "\n" + e.Exception.StackTrace,
+            error.Source + " At:\n" + error.Message + "\n" + error.StackTrace,
             MajdataEdit.MainWindow.GetLocalizedString("UnhandledError"),
             MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;

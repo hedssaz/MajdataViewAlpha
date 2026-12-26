@@ -7,7 +7,7 @@ using MajdataSessionUi;
 
 namespace MajdataLauncher;
 
-internal sealed class JoinRoomWindow : Window
+internal sealed partial class JoinRoomWindow : Window
 {
     private sealed record Target(int Pid, long Start, string Label) { public override string ToString() => Label; }
     public JoinRoomWindow()
@@ -37,6 +37,10 @@ internal sealed class JoinRoomWindow : Window
         {
             targets.Items.Clear();
             var sessions = AlphaSession.List();
+#if MACOS
+            // The titles arrive a moment later from the editors themselves.
+            ListEditors(targets, sessions);
+#else
             foreach (var name in new[] { "MajdataEdit", "MajdataEditAlpha" })
             foreach (var process in Process.GetProcessesByName(name))
             using (process)
@@ -49,6 +53,7 @@ internal sealed class JoinRoomWindow : Window
                 }
                 catch { }
             }
+#endif
             if (targets.Items.Count > 0) { targets.SelectedIndex = 0; status.Text = $"找到 {targets.Items.Count} 个 Edit，请确认目标歌曲。"; }
             else status.Text = "请先启动新版 Edit 并打开歌曲，再刷新列表。";
         }

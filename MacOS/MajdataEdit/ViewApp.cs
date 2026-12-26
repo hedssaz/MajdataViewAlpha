@@ -4,33 +4,14 @@ using MajdataCore;
 
 namespace MajdataEdit;
 
-// Finds MajdataView.app and controls its window. macOS lets no app move or raise another app's
+// Controls the window of MajdataView.app. macOS lets no app move or raise another app's
 // window, so View applies the requests Edit leaves in the session folder (MacWindowBridge.cs).
 // All rectangles are in points from the top left of the primary display.
 internal static class ViewApp
 {
     internal readonly record struct Placement(Rect Frame, Size Content);
 
-    internal static string? Bundle => Candidates().FirstOrDefault(Directory.Exists);
-    internal static string? Executable => Environment.GetEnvironmentVariable("MAJDATA_VIEW") is { } chosen && File.Exists(chosen)
-        ? chosen
-        : Bundle is { } bundle && Directory.Exists(Path.Combine(bundle, "Contents", "MacOS"))
-            ? Directory.EnumerateFiles(Path.Combine(bundle, "Contents", "MacOS")).FirstOrDefault()
-            : null;
-    internal static string? StreamingAssets =>
-        Bundle is { } bundle ? Path.Combine(bundle, "Contents", "Resources", "Data", "StreamingAssets") : null;
-
-    private static IEnumerable<string> Candidates()
-    {
-        const string name = "MajdataView.app";
-        if (Environment.GetEnvironmentVariable("MAJDATA_VIEW") is { Length: > 0 } chosen)
-            yield return chosen.IndexOf(".app/", StringComparison.Ordinal) is > 0 and var end ? chosen[..(end + 4)] : chosen;
-        for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder != null; folder = folder.Parent)
-        {
-            if (folder.Extension == ".app" && folder.Parent != null) yield return Path.Combine(folder.Parent.FullName, name);
-            yield return Path.Combine(folder.FullName, "Build", "MacOS", name);
-        }
-    }
+    internal static string? Executable => AppBundles.Executable(AppBundles.ViewName);
 
     internal static bool IsReady(AlphaSession session) => File.Exists(Path.Combine(session.DirectoryPath, "view-ready"));
 

@@ -290,9 +290,10 @@ public class ObjectCounter : MonoBehaviour
         var displayTexts = GetDisplayTexts();
         var fileName = !string.IsNullOrEmpty(selectedDisplayFontFile) ? selectedDisplayFontFile : preset switch
         {
-            4 => "NotoSansSC-VF.ttf", 9 => "Aileron-Regular.otf", 10 => "Allerta-Regular.ttf", _ => null
+            9 => "Aileron-Regular.otf", 10 => "Allerta-Regular.ttf", _ => null
         };
-        var fileFont = fileName != null ? RuntimeFontFiles.Load(fileName) : null;
+        var fileFont = fileName != null ? RuntimeFontFiles.Load(fileName)
+            : preset == 4 ? RuntimeFontFiles.NotoSansSC : null;
         if (DisplayFileFont != fileFont)
         {
             appliedDisplayFontPreset = -1;
@@ -416,14 +417,14 @@ public class ObjectCounter : MonoBehaviour
 
         var font = preset switch
         {
-            1 => CreateSystemFont(new[] { "Cascadia Mono", "JetBrains Mono", "Cascadia Code", "Consolas", "Menlo" }),
-            2 => CreateSystemFont(new[] { "Cascadia Code", "Consolas", "Monaco" }),
-            3 => CreateSystemFont(new[] { "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC" }),
+            1 => SystemFonts.Create(24, "Cascadia Mono", "JetBrains Mono", "Cascadia Code", "Consolas", "Menlo"),
+            2 => SystemFonts.Create(24, "Cascadia Code", "Consolas", "Monaco"),
+            3 => SystemFonts.Create(24, "Microsoft YaHei UI", "Microsoft YaHei", "Arial Unicode MS"),
             4 => Resources.Load<Font>("Fonts/NotoSansSC-VF"),
-            5 => CreateSystemFont(new[] { "NSimSun", "SimSun", "Songti SC" }),
-            6 => CreateSystemFont(new[] { "DengXian", "Microsoft YaHei UI", "Heiti SC" }),
-            7 => CreateSystemFont(new[] { "Noto Serif SC", "SimSun", "Songti SC" }),
-            8 => CreateSystemFont(new[] { "Global Monospace", "Consolas", "Courier New" }),
+            5 => SystemFonts.Create(24, "NSimSun", "SimSun", "STSong"),
+            6 => SystemFonts.Create(24, "DengXian", "Microsoft YaHei UI", "Arial Unicode MS"),
+            7 => SystemFonts.Create(24, "Noto Serif SC", "SimSun", "STSong"),
+            8 => SystemFonts.Create(24, "Global Monospace", "Consolas", "Courier New"),
             9 => Resources.Load<Font>("Fonts/Aileron-Regular"),
             10 => Resources.Load<Font>("Fonts/Allerta-Regular"),
             _ => defaultDisplayFont
@@ -568,14 +569,6 @@ public class ObjectCounter : MonoBehaviour
         if (text.name == "TimeText" || text.name == "TimeText (1)")
             return "-00:00.0000" + DisplayGlyphs;
         return string.Concat(text.text, DisplayGlyphs);
-    }
-
-    private Font CreateSystemFont(string[] names)
-    {
-        foreach (var name in names)
-            if (Font.GetOSInstalledFontNames().Contains(name))
-                return Font.CreateDynamicFontFromOSFont(name, 24);
-        return null;
     }
 
     // Update is called once per frame

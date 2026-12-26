@@ -58,6 +58,7 @@ internal static class Cocoa
     }
 
     internal static IntPtr Class(string name) => objc_getClass(name);
+    internal static IntPtr Selector(string name) => sel_registerName(name);
     internal static IntPtr Send(IntPtr target, string selector) => Msg(target, sel_registerName(selector));
     internal static IntPtr Send(IntPtr target, string selector, IntPtr value) => Msg(target, sel_registerName(selector), value);
     internal static IntPtr Send(IntPtr target, string selector, IntPtr value, IntPtr second) => Msg(target, sel_registerName(selector), value, second);

@@ -10,8 +10,8 @@ namespace MajdataEdit;
 
 public partial class MainWindow
 {
-    private static readonly string editorExecutable = Path.Combine(AppContext.BaseDirectory,
-        OperatingSystem.IsMacOS() ? "MajdataEdit" : "MajdataEdit.exe");
+    private static readonly string editorExecutable = OperatingSystem.IsMacOS() ? Environment.ProcessPath!
+        : Path.Combine(AppContext.BaseDirectory, "MajdataEdit.exe");
     private ChartListPanel? chartListPanel;
     private CancellationTokenSource? chartQueueStop;
     private TaskCompletionSource<bool>? chartQueueStopped;

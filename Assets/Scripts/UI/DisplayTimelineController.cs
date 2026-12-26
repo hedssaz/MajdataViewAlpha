@@ -379,9 +379,7 @@ public partial class DisplayTimelineController : MonoBehaviour
         var size = subtitle.size > 0f ? Mathf.RoundToInt(subtitle.size) : 32;
         var font = ResolveSubtitleFont(subtitle.font);
         if (font == null) return;
-        var fontStyle = UsesDefaultSubtitleFont(subtitle.font)
-            ? FontStyle.Bold
-            : FontStyle.Normal;
+        var fontStyle = SubtitleFontStyle(subtitle.font);
         subtitleStyle.font = font;
         subtitleShadowStyle.font = font;
         subtitleStyle.fontSize = size;
@@ -461,9 +459,8 @@ public partial class DisplayTimelineController : MonoBehaviour
 
         if (subtitleFont == null)
         {
-            ownedSubtitleFont = Font.CreateDynamicFontFromOSFont(
-                new[] { "Microsoft YaHei", "Microsoft JhengHei", "PingFang SC", "Arial" }, 32);
-            subtitleFont = ownedSubtitleFont;
+            ownedSubtitleFont = SystemFonts.Create(32, "Microsoft YaHei", "Microsoft JhengHei");
+            subtitleFont = ownedSubtitleFont ?? Resources.Load<Font>("Fonts/MicrosoftYaHei-Bold");
         }
         subtitleStyle = new GUIStyle
         {
@@ -492,12 +489,12 @@ public partial class DisplayTimelineController : MonoBehaviour
                 "Cascadia Mono", "JetBrains Mono", "Cascadia Code", "Consolas", "Menlo"),
             "CascadiaCode" => CreateSubtitleSystemFont("Cascadia Code", "Consolas", "Monaco"),
             "MicrosoftYaHei" => CreateSubtitleSystemFont(
-                "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC"),
+                "Microsoft YaHei UI", "Microsoft YaHei", "Arial Unicode MS"),
             "NotoSansSC" => Resources.Load<Font>("Fonts/NotoSansSC-VF"),
-            "SimSun" => CreateSubtitleSystemFont("NSimSun", "SimSun", "Songti SC"),
+            "SimSun" => CreateSubtitleSystemFont("NSimSun", "SimSun", "STSong"),
             "DengXian" => CreateSubtitleSystemFont(
-                "DengXian", "Microsoft YaHei UI", "Heiti SC"),
-            "NotoSerifSC" => CreateSubtitleSystemFont("Noto Serif SC", "SimSun", "Songti SC"),
+                "DengXian", "Microsoft YaHei UI", "Arial Unicode MS"),
+            "NotoSerifSC" => CreateSubtitleSystemFont("Noto Serif SC", "SimSun", "STSong"),
             "GlobalMonospace" => CreateSubtitleSystemFont(
                 "Global Monospace", "Consolas", "Courier New"),
             "Aileron" => Resources.Load<Font>("Fonts/Aileron-Regular"),
@@ -513,9 +510,13 @@ public partial class DisplayTimelineController : MonoBehaviour
         string.IsNullOrWhiteSpace(requested) ||
         string.Equals(requested, "Default", StringComparison.OrdinalIgnoreCase);
 
+    // The bundled default is already the bold face; styling it again would thicken it artificially.
+    private FontStyle SubtitleFontStyle(string requested) =>
+        UsesDefaultSubtitleFont(requested) && ownedSubtitleFont != null ? FontStyle.Bold : FontStyle.Normal;
+
     private Font CreateSubtitleSystemFont(params string[] names)
     {
-        var font = Font.CreateDynamicFontFromOSFont(names, 32);
+        var font = SystemFonts.Create(32, names);
         if (font != null)
             ownedSubtitleFonts.Add(font);
         return font;
@@ -542,9 +543,7 @@ public partial class DisplayTimelineController : MonoBehaviour
                  {
                      Font = item.font ?? string.Empty,
                      Size = item.size > 0f ? Mathf.RoundToInt(item.size) : 32,
-                     Style = UsesDefaultSubtitleFont(item.font)
-                         ? FontStyle.Bold
-                         : FontStyle.Normal
+                     Style = SubtitleFontStyle(item.font)
                  }))
         {
             if (CaptionFontFile(group.Key.Font) != null)
@@ -576,9 +575,7 @@ public partial class DisplayTimelineController : MonoBehaviour
                  {
                      Font = item.font ?? string.Empty,
                      Size = item.size > 0f ? Mathf.RoundToInt(item.size) : 32,
-                     Style = UsesDefaultSubtitleFont(item.font)
-                         ? FontStyle.Bold
-                         : FontStyle.Normal
+                     Style = SubtitleFontStyle(item.font)
                  }))
         {
             if (CaptionFontFile(group.Key.Font) != null) continue;

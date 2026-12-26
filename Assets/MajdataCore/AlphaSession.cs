@@ -86,7 +86,9 @@ namespace MajdataCore
                 File.WriteAllText(Path.Combine(session.DirectoryPath, "identity"), "1");
         }
         public static string ViewEndpoint { get { return "http://localhost:" + (Current == null ? 8013 : Current.ViewPort) + "/"; } }
-        public static string EditEndpoint { get { return "http://127.0.0.1:" + (Current == null ? 8014 : Current.EditPort) + "/"; } }
+        // For a numeric address .NET's HttpListener looks up this computer's own name. On macOS that asks the user
+        // for access to the local network and holds the editor until the question is answered.
+        public static string EditEndpoint { get { return (MacSystem.IsMac ? "http://localhost:" : "http://127.0.0.1:") + (Current == null ? 8014 : Current.EditPort) + "/"; } }
         public static string PetEndpoint { get { return "http://127.0.0.1:" + (Current == null ? 8015 : Current.PetPort) + "/pet"; } }
         public static string FileName(string name)
         {

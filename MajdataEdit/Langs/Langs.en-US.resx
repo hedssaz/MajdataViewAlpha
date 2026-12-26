@@ -628,7 +628,7 @@ Click OK to start render.</value>
   <data name="RecordCancelled" xml:space="preserve"><value>Cancelled. Remaining layers will not be recorded; View will finish the current pass.</value></data>
   <data name="RecordTimeout" xml:space="preserve"><value>Timed out waiting for {0}; recording stopped. Check the error shown in View.</value></data>
   <data name="RecordAllLayersDone" xml:space="preserve"><value>All {0} layers were recorded to the chart folder (out_layer.mp4).</value></data>
-  <data name="RecordDone" xml:space="preserve"><value>Recording complete. The video is out.mp4 in the chart folder.</value></data>
+  <data name="RecordDone" xml:space="preserve"><value>Recording complete. The file is {0} in the chart folder.</value></data>
   <data name="Cancelling" xml:space="preserve"><value>Cancelling…</value></data>
   <data name="CancellingBeforeClose" xml:space="preserve"><value>Cancelling; close the window after cancellation finishes…</value></data>
   <data name="AutoOrganize" xml:space="preserve"><value>Auto-organize</value></data>

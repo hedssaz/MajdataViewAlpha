@@ -21,11 +21,11 @@ public class GlobalAutoSave : IAutoSave
     }
 
 
-    public bool DoAutoSave()
+    public bool DoAutoSave(string text)
     {
         var newSaveFilePath = indexManager.GetNewAutoSaveFileName();
 
-        SimaiProcess.SaveData(newSaveFilePath);
+        System.IO.File.WriteAllText(newSaveFilePath, text);
 
         indexManager.RefreshIndex();
 

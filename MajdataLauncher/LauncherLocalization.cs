@@ -131,6 +131,7 @@ internal static class LauncherLocalization
         var format = Strings.TryGetValue(key, out var value)
             ? value
             : English.TryGetValue(key, out var fallback) ? fallback : key;
+        if (OperatingSystem.IsMacOS()) format = format.Replace(".exe", ".app");
         return args.Length == 0 ? format : string.Format(CultureInfo.CurrentCulture, format, args);
     }
 
@@ -152,7 +153,7 @@ internal static class LauncherLocalization
         {
             var candidates = new[]
             {
-                Path.Combine(AppContext.BaseDirectory, "App", "MajdataEdit", "EditorSetting.json"),
+                Path.Combine(LauncherService.DataDirectory, "App", "MajdataEdit", "EditorSetting.json"),
                 Path.Combine(AppContext.BaseDirectory, "MajdataEdit", "EditorSetting.json"),
                 Path.Combine(AppContext.BaseDirectory, "EditorSetting.json")
             };

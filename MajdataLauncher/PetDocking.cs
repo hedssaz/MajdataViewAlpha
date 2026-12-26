@@ -5,6 +5,9 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+#if !MACOS
+using System.Windows.Media.Effects;
+#endif
 using System.Windows.Threading;
 using MajdataLauncher.Models;
 using MajdataCollaboration;
@@ -67,7 +70,7 @@ public partial class MainWindow
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(dockStop.Token); timeout.CancelAfter(TimeSpan.FromSeconds(5));
                 var request = await RoomWire.Read<PetDockRequest>(pipe, timeout.Token);
                 using var self = Process.GetCurrentProcess();
-                bool valid = request.ProcessStart == self.StartTime.ToUniversalTime().Ticks;
+                bool valid = request.ProcessStart == AlphaSession.StartTicks(self);
                 if (valid)
                 {
                     while (docking) await Task.Delay(20, timeout.Token);
@@ -75,7 +78,7 @@ public partial class MainWindow
                     dockedEditor = null; Show();
                     if (double.IsFinite(request.X) && double.IsFinite(request.Y) && Math.Abs(request.X) < 100000 && Math.Abs(request.Y) < 100000)
                     {
-                        var dpi = VisualTreeHelper.GetDpi(this);
+                        var dpi = ScreenDpi();
                         Left = request.X / dpi.DpiScaleX - Width / 2; Top = request.Y / dpi.DpiScaleY - Height / 2;
                     }
                     animator?.Play(PetAnimation.Idle, true);
@@ -100,7 +103,7 @@ public partial class MainWindow
         {
             if (!AlphaSession.IsProcess(session.EditPid, session.EditStart)) continue;
             var reply = await GroupControl.Send(new(session.Id, session.EditPid, session.EditStart), new GroupCommand {
-                Action = "dock", X = point.X, Y = point.Y, PetPid = self.Id, PetStart = self.StartTime.ToUniversalTime().Ticks });
+                Action = "dock", X = point.X, Y = point.Y, PetPid = self.Id, PetStart = AlphaSession.StartTicks(self) });
             if (!reply.Ok) continue;
             await CompleteDock(session, reply);
             return;
@@ -118,7 +121,11 @@ public partial class MainWindow
         var fromScale = scale.ScaleX;
         var fromOpacity = visual.Opacity;
         visual.RenderTransform = scale;
+#if MACOS
+        visual.RenderTransformOrigin = RelativePoint.Center;
+#else
         visual.RenderTransformOrigin = new Point(0.5, 0.5);
+#endif
         var duration = TimeSpan.FromMilliseconds(entering ? 840 : 520);
         var animation = new DoubleAnimation(fromScale, entering ? 0.1 : 1, duration)
             { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
@@ -149,7 +156,7 @@ public partial class MainWindow
         startupDockPending = false; petDragActive = true;
         petDragStartScreen = new Point(start.X, start.Y);
         petDragMoved = fromIcon;
-        BeginPetTilt(start.X / VisualTreeHelper.GetDpi(this).DpiScaleX);
+        BeginPetTilt(start.X / ScreenDpi().DpiScaleX);
         var handle = new WindowInteropHelper(this).Handle;
         if (!GetWindowRect(handle, out var bounds)) { StopPetDrag(); return; }
         var grab = new Point(start.X - bounds.Left, start.Y - bounds.Top);
@@ -176,7 +183,7 @@ public partial class MainWindow
             if (!GetCursorPos(out var point)) return;
             moved |= Math.Abs(point.X - start.X) + Math.Abs(point.Y - start.Y) > 12;
             petDragMoved = moved || fromIcon;
-            var dpi = VisualTreeHelper.GetDpi(this);
+            var dpi = ScreenDpi();
             SamplePetDrag(point.X / dpi.DpiScaleX);
             MotionTick(this, frame);
             // Update both screen coordinates in one native move. Setting Left and
@@ -209,7 +216,7 @@ public partial class MainWindow
             if (!AlphaSession.IsProcess(session.EditPid, session.EditStart)) continue;
             var reply = await GroupControl.Send(new(session.Id, session.EditPid, session.EditStart),
                 new GroupCommand { Action = "dock-probe", X = point.X, Y = point.Y,
-                    PetPid = self.Id, PetStart = self.StartTime.ToUniversalTime().Ticks });
+                    PetPid = self.Id, PetStart = AlphaSession.StartTicks(self) });
             if (reply.Ok) return true;
         }
         return false;
@@ -232,8 +239,19 @@ public partial class MainWindow
         var visual = (FrameworkElement)Content;
         visual.BeginAnimation(OpacityProperty, null);
         visual.Opacity = nearby ? .55 : 1;
-        visual.Effect = nearby ? new System.Windows.Media.Effects.BlurEffect { Radius = 2 } : null;
+        visual.Effect = nearby ? new BlurEffect { Radius = 2 } : null;
     }
+#if !MACOS
+    private DpiScale ScreenDpi() => VisualTreeHelper.GetDpi(this);
+    private void BeginFlight(double left, double top, TimeSpan duration)
+    {
+        BeginAnimation(LeftProperty, new DoubleAnimation(Left, left, duration)
+            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        BeginAnimation(TopProperty, new DoubleAnimation(Top, top, duration)
+            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+    }
+    private void EndFlight() { BeginAnimation(LeftProperty, null); BeginAnimation(TopProperty, null); }
+#endif
     private async Task<bool> CompleteDock(AlphaSession session, GroupReply reply)
     {
         dockedEditor = session;
@@ -246,18 +264,15 @@ public partial class MainWindow
             // The expression and flight share a start; never wait for the
             // atlas callback before moving toward the toolbar.
             animator?.Play(PetAnimation.Jumping, false);
-            var dpi = VisualTreeHelper.GetDpi(this);
+            var dpi = ScreenDpi();
             var duration = TimeSpan.FromMilliseconds(840);
-            BeginAnimation(LeftProperty, new DoubleAnimation(Left, reply.X / dpi.DpiScaleX - Width / 2, duration)
-                { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-            BeginAnimation(TopProperty, new DoubleAnimation(Top, reply.Y / dpi.DpiScaleY - Height / 2, duration)
-                { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            BeginFlight(reply.X / dpi.DpiScaleX - Width / 2, reply.Y / dpi.DpiScaleY - Height / 2, duration);
             AnimatePet(true);
             await Task.Delay(duration, dockStop.Token);
-            Hide(); BeginAnimation(LeftProperty, null); BeginAnimation(TopProperty, null);
+            Hide(); EndFlight();
             using var self = Process.GetCurrentProcess();
             var complete = new GroupCommand { Action = "dock-complete", PetPid = self.Id,
-                PetStart = self.StartTime.ToUniversalTime().Ticks };
+                PetStart = AlphaSession.StartTicks(self) };
             for (var attempt = 0; attempt < 3; attempt++)
             {
                 var result = await GroupControl.Send(new(session.Id, session.EditPid, session.EditStart), complete);
@@ -290,10 +305,10 @@ public partial class MainWindow
             {
                 if (!AlphaSession.IsProcess(session.EditPid, session.EditStart)) continue;
                 var reply = await GroupControl.Send(new(session.Id, session.EditPid, session.EditStart),
-                    new GroupCommand { Action = "dock-ready", PetPid = self.Id, PetStart = self.StartTime.ToUniversalTime().Ticks });
+                    new GroupCommand { Action = "dock-ready", PetPid = self.Id, PetStart = AlphaSession.StartTicks(self) });
                 if (!reply.Ok) continue;
                 reply = await GroupControl.Send(new(session.Id, session.EditPid, session.EditStart),
-                    new GroupCommand { Action = "dock-startup", PetPid = self.Id, PetStart = self.StartTime.ToUniversalTime().Ticks });
+                    new GroupCommand { Action = "dock-startup", PetPid = self.Id, PetStart = AlphaSession.StartTicks(self) });
                 if (reply.Ok)
                 {
                     if (await CompleteDock(session, reply))
@@ -308,9 +323,11 @@ public partial class MainWindow
     }
     [StructLayout(LayoutKind.Sequential)] private struct DockPoint { public int X, Y; }
     [StructLayout(LayoutKind.Sequential)] private struct DockRect { public int Left, Top, Right, Bottom; }
+#if !MACOS
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out DockPoint point);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out DockRect rectangle);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll", SetLastError = true)] private static extern bool SetWindowPos(
         IntPtr window, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
+#endif
 }

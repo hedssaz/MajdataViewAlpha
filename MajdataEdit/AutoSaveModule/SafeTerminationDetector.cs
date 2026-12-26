@@ -4,6 +4,7 @@
 */
 
 using System.IO;
+using MajdataCore;
 
 namespace MajdataEdit.AutoSaveModule;
 
@@ -13,34 +14,38 @@ namespace MajdataEdit.AutoSaveModule;
 /// </summary>
 public sealed class SafeTerminationDetector
 {
-    public readonly string RecordPath = MajdataCore.AlphaSession.Current == null ? Environment.CurrentDirectory + "/PROGRAM_RUNNING" : System.IO.Path.Combine(MajdataCore.AlphaSession.Current.DirectoryPath, "PROGRAM_RUNNING");
+    // Beside the autosaves of this run: the session folder is removed once its processes are gone.
+    private readonly string folder = Path.GetFullPath(new GlobalAutoSaveContext().GetSavePath());
+    private const string RecordName = "PROGRAM_RUNNING";
+    private string RecordPath => Path.Combine(folder, RecordName);
 
     private SafeTerminationDetector()
     {
     }
 
     /// <summary>
-    ///     Checks whether the previous exit was normal.
+    ///     Finds runs that ended without closing, and forgets them.
     /// </summary>
-    /// <returns>true if the previous exit was normal; otherwise false.</returns>
-    public bool IsLastTerminationSafe()
+    /// <returns>The chart folder of the latest one, or null if every run closed normally.</returns>
+    public string? TakeCrashedChart()
     {
-        if (File.Exists(RecordPath)) return false;
-
-        return true;
-    }
-
-    /// <summary>
-    ///     Call this function when starting the application.
-    ///     **Important: call it before IsLastTerminationSafe!**
-    /// </summary>
-    public void RecordProgramStart()
-    {
-        File.WriteAllText(RecordPath, "");
+        var root = AlphaSession.Current == null ? folder : Path.GetDirectoryName(folder)!;
+        if (!Directory.Exists(root)) return null;
+        var running = AlphaSession.List().Where(session => AlphaSession.IsProcess(session.EditPid, session.EditStart))
+            .Select(session => session.Id).ToHashSet();
+        var records = Directory.GetDirectories(root).Append(root)
+            .Where(run => !running.Contains(Path.GetFileName(run)))
+            .Select(run => Path.Combine(run, RecordName)).Where(File.Exists)
+            .OrderByDescending(File.GetLastWriteTimeUtc).ToArray();
+        if (records.Length == 0) return null;
+        var chart = File.ReadAllText(records[0]).Trim();
+        foreach (var record in records) File.Delete(record);
+        return chart;
     }
 
     public void ChangePath(string path)
     {
+        Directory.CreateDirectory(folder);
         File.WriteAllText(RecordPath, path);
     }
 
@@ -49,7 +54,7 @@ public sealed class SafeTerminationDetector
     /// </summary>
     public void RecordProgramClose()
     {
-        File.Delete(RecordPath);
+        if (Directory.Exists(folder)) File.Delete(RecordPath);
     }
 
     #region Singleton

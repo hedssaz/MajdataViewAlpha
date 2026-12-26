@@ -620,7 +620,7 @@
   <data name="RecordCancelled" xml:space="preserve"><value>已取消，后续图层不再录制（当前一轮由 View 侧自行结束）。</value></data>
   <data name="RecordTimeout" xml:space="preserve"><value>等待 {0} 生成超时，已停止。请检查 View 侧报错信息。</value></data>
   <data name="RecordAllLayersDone" xml:space="preserve"><value>全部 {0} 层录制完成，视频在谱面文件夹中（out_图层.mp4）。</value></data>
-  <data name="RecordDone" xml:space="preserve"><value>录制完成，视频为谱面文件夹中的 out.mp4。</value></data>
+  <data name="RecordDone" xml:space="preserve"><value>录制完成，文件为谱面文件夹中的 {0}。</value></data>
   <data name="Cancelling" xml:space="preserve"><value>正在取消…</value></data>
   <data name="CancellingBeforeClose" xml:space="preserve"><value>正在取消，取消完成后再关闭…</value></data>
   <data name="AutoOrganize" xml:space="preserve"><value>自动整理</value></data>

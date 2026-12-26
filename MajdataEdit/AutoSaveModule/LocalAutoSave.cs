@@ -20,14 +20,14 @@ public class LocalAutoSave : IAutoSave
     }
 
 
-    public bool DoAutoSave()
+    public bool DoAutoSave(string text)
     {
         // Before local autosave, always try to update the current directory to the open folder.
         indexManager.ChangePath(saveContext.GetSavePath());
 
         var newSaveFilePath = indexManager.GetNewAutoSaveFileName();
 
-        SimaiProcess.SaveData(newSaveFilePath);
+        System.IO.File.WriteAllText(newSaveFilePath, text);
 
         indexManager.RefreshIndex();
 

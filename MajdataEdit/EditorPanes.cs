@@ -763,6 +763,10 @@ public partial class MainWindow
         { MessageBox.Show(this, error.Message, "谱面文件", MessageBoxButton.OK, MessageBoxImage.Error); }
     }
 
+    // Leaves out .autosave, .majdata and what the system keeps in a folder.
+    private static readonly EnumerationOptions visibleChartFiles = new()
+        { AttributesToSkip = FileAttributes.Hidden | FileAttributes.System, IgnoreInaccessible = false };
+
     private TreeViewItem CreateChartFileItem(string path, bool directory)
     {
         var header = new StackPanel { Orientation = Orientation.Horizontal, Height = 28 };
@@ -811,7 +815,7 @@ public partial class MainWindow
             item.Items.Clear();
             try
             {
-                foreach (var entry in Directory.EnumerateFileSystemEntries(path).OrderBy(entry => !Directory.Exists(entry)).ThenBy(System.IO.Path.GetFileName, StringComparer.CurrentCultureIgnoreCase))
+                foreach (var entry in Directory.EnumerateFileSystemEntries(path, "*", visibleChartFiles).OrderBy(entry => !Directory.Exists(entry)).ThenBy(System.IO.Path.GetFileName, StringComparer.CurrentCultureIgnoreCase))
                     item.Items.Add(CreateChartFileItem(entry, Directory.Exists(entry)));
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
