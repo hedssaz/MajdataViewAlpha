@@ -91,12 +91,10 @@ public sealed partial class MacWindowBridge
         {
             var program = Application();
             yes = (_, _) => true;
-            yesTo = (_, _, _) => true;
             where = (_, _) => pointer;
             which = (_, _) => button;
             Answer(object_getClass(program), "isActive", yes);
             Answer(object_getClass(embeddedWindow), "isKeyWindow", yes);
-            Answer(object_getClass(Send(embeddedWindow, Selector("contentView"))), "acceptsFirstMouse:", yesTo);
             Answer(object_getClass(embeddedWindow), "mouseLocationOutsideOfEventStream", where);
             // AppKit has no way to make an event for the right button that says so.
             Answer(objc_getClass("NSEvent"), "buttonNumber", which);
@@ -110,14 +108,12 @@ public sealed partial class MacWindowBridge
         }
 
         [return: MarshalAs(UnmanagedType.I1)] private delegate bool Yes(IntPtr target, IntPtr selector);
-        [return: MarshalAs(UnmanagedType.I1)] private delegate bool YesTo(IntPtr target, IntPtr selector, IntPtr value);
         private delegate CocoaPoint Where(IntPtr target, IntPtr selector);
         [StructLayout(LayoutKind.Sequential)] private struct CocoaPoint { public double X, Y; }
         private delegate long Which(IntPtr target, IntPtr selector);
         private static Which which;
         private static long button;
         private static Yes yes;
-        private static YesTo yesTo;
         private static Where where;
         // In points from the bottom left of View's window.
         private static CocoaPoint pointer;
@@ -285,11 +281,11 @@ public sealed partial class MacWindowBridge
             const ulong leftDown = 1, leftUp = 2, rightDown = 3, rightUp = 4, moved = 5, leftDragged = 6, rightDragged = 7;
             if (input.Kind is PreviewLink.Pointer.Down) buttons |= 1 << input.Button;
             if (input.Kind is PreviewLink.Pointer.Up) buttons &= ~(1 << input.Button);
-            var type = input.Kind switch
+            var (type, action) = input.Kind switch
             {
-                PreviewLink.Pointer.Down => input.Button == 0 ? leftDown : rightDown,
-                PreviewLink.Pointer.Up => input.Button == 0 ? leftUp : rightUp,
-                _ => (buttons & 1) != 0 ? leftDragged : (buttons & 2) != 0 ? rightDragged : moved
+                PreviewLink.Pointer.Down => input.Button == 0 ? (leftDown, "mouseDown:") : (rightDown, "rightMouseDown:"),
+                PreviewLink.Pointer.Up => input.Button == 0 ? (leftUp, "mouseUp:") : (rightUp, "rightMouseUp:"),
+                _ => (buttons & 1) != 0 ? (leftDragged, "mouseDragged:") : (buttons & 2) != 0 ? (rightDragged, "rightMouseDragged:") : (moved, "mouseMoved:")
             };
             var content = SendRectForRect(window, Selector("contentRectForFrameRect:"), SendRect(window, Selector("frame")));
             pointer = new CocoaPoint { X = input.X * content.Width, Y = (1 - input.Y) * content.Height };
@@ -298,7 +294,8 @@ public sealed partial class MacWindowBridge
                 type, pointer.X, pointer.Y, (ulong)input.Modifiers, PreviewLink.Now / 1e9,
                 (long)SendCount(window, Selector("windowNumber")), IntPtr.Zero, 0, 1, buttons != 0 ? 1f : 0f);
             button = input.Kind is PreviewLink.Pointer.Move ? (buttons & 1) == 0 && buttons != 0 ? 1 : 0 : input.Button;
-            SendObject(Application(), Selector("sendEvent:"), happened);
+            // A window that is not on the screen passes no clicks on to its view.
+            SendObject(Send(window, Selector("contentView")), Selector(action), happened);
         }
 
         [StructLayout(LayoutKind.Sequential)] private struct Extent { public ulong X, Y, Z; }
