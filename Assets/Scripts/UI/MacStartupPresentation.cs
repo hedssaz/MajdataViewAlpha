@@ -33,8 +33,7 @@ public sealed class MacStartupPresentation : MonoBehaviour
         orderOriginal = Marshal.GetDelegateForFunctionPointer<OrderWindow>(class_getMethodImplementation(type, selector));
         order = (window, name, place, other) =>
         {
-            if (!ordered) MacEntrance.Hide(window);
-            ordered = true;
+            if (hiddenWindow == IntPtr.Zero) MacEntrance.Hide(hiddenWindow = window);
             orderOriginal(window, name, place, other);
         };
         File.WriteAllText(Path.Combine(session.DirectoryPath, MacEntrance.HiddenFile), "");
@@ -44,7 +43,8 @@ public sealed class MacStartupPresentation : MonoBehaviour
 
     private delegate void OrderWindow(IntPtr window, IntPtr selector, long place, long other);
     private static OrderWindow order, orderOriginal;
-    private static bool ordered;
+    // MacWindowBridge.Window() finds no window while the user hides the app.
+    private static IntPtr hiddenWindow;
     private const string Runtime = "/usr/lib/libobjc.dylib";
     [DllImport(Runtime)] private static extern IntPtr objc_getClass(string name);
     [DllImport(Runtime)] private static extern IntPtr sel_registerName(string name);
@@ -75,7 +75,7 @@ public sealed class MacStartupPresentation : MonoBehaviour
             showing = true;
             StartCoroutine(Show());
         }
-        else if (visibility > 0) MacEntrance.SetAlpha(MacWindowBridge.Window(), visibility);
+        else if (visibility > 0) MacEntrance.SetAlpha(hiddenWindow, visibility);
         else if (!photographed && File.Exists(Path.Combine(folder, MacEntrance.CaptureFile)) &&
                  FindAnyObjectByType<HttpHandler>()?.HasEditorDisplaySettings == true)
         {
@@ -105,7 +105,7 @@ public sealed class MacStartupPresentation : MonoBehaviour
     // Edit keeps its overlay until the file is gone, so that comes after the visible frame.
     private IEnumerator Show()
     {
-        MacEntrance.Show(MacWindowBridge.Window());
+        MacEntrance.Show(hiddenWindow);
         MacEntrance.Commit();
         for (var frame = 0; frame < FramesToDisplay; frame++) yield return new WaitForEndOfFrame();
         File.Delete(Path.Combine(folder, MacEntrance.HiddenFile));
