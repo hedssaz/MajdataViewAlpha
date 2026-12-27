@@ -141,7 +141,11 @@ public partial class MainWindow
         {
             var until = MacEntrance.Now + LongestWaitForPreview;
             while (hiddenEditor != IntPtr.Zero && preview?.IsLive != true && MacEntrance.Now < until && ViewLives()) await Task.Delay(10);
-            // The picture is on its way to the window server when the preview says so.
+            // View has the display settings when this ends, and shows them a few frames later.
+            await Task.WhenAny(displaySettingsSend, Task.Delay(TimeSpan.FromSeconds(Math.Max(0, until - MacEntrance.Now))));
+            await Task.Delay(50);
+            // The window still shows the notice when the preview says so.
+            await Avalonia.Rendering.Composition.ElementComposition.GetElementVisual(preview!)!.Compositor.RequestCompositionBatchCommitAsync().Rendered;
             await NextFrame();
             await NextFrame();
             if (hiddenEditor == IntPtr.Zero) return true;
