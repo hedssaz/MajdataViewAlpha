@@ -1545,6 +1545,14 @@ public partial class MainWindow : Window
 
     private void NotePreviewTimer_Elapsed(object? sender, ElapsedEventArgs e)
     {
+#if MACOS
+        // Another chart would make View forget the click or the slide that is being drawn.
+        if (preview?.IsPressed == true)
+        {
+            notePreviewTimer.Start();
+            return;
+        }
+#endif
         var previousPreview = pendingNotePreviewSend;
         var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         pendingNotePreviewSend = completion.Task;

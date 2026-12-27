@@ -27,6 +27,9 @@ public sealed class EmbeddedPreview : FrameworkElement
     internal event Action<bool>? LiveChanged;
     // The button in View's picture.
     internal event Action? FullScreenAsked;
+    // Whether View is getting another chart to show. It forgets a press when that comes before the release.
+    internal Func<bool>? IsLoading;
+    internal bool IsPressed { get; private set; }
 
     internal EmbeddedPreview(AlphaSession session)
     {
@@ -35,6 +38,7 @@ public sealed class EmbeddedPreview : FrameworkElement
             live => Avalonia.Threading.Dispatcher.UIThread.Post(() => { IsLive = live; InvalidateVisual(); LiveChanged?.Invoke(live); }),
             () => Avalonia.Threading.Dispatcher.UIThread.Post(() => FullScreenAsked?.Invoke()));
         LayoutUpdated += (_, _) => Place();
+        pacer.Tick += (_, _) => Pass();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -123,8 +127,37 @@ public sealed class EmbeddedPreview : FrameworkElement
         var place = e.GetPosition(this);
         var picture = layer.Picture;
         if (!IsLive || picture.Width <= 0) return;
-        link.Send(new() { Kind = kind, Button = button,
+        waiting.Enqueue(new() { Kind = kind, Button = button,
             X = (float)((place.X - picture.X) / picture.Width), Y = (float)((place.Y - picture.Y) / picture.Height) });
+        IsPressed |= kind == PreviewLink.Pointer.Down;
+        if (!pacer.IsEnabled) Pass();
+    }
+
+    // View takes in everything since its last frame at once, and then knows only the last place of the pointer and one press.
+    // While it is busy with a chart that would lose or shift clicks, so every press and release gets a frame of its own.
+    private readonly Queue<PreviewLink.Input> waiting = new();
+    private readonly Avalonia.Threading.DispatcherTimer pacer = new() { Interval = TimeSpan.FromMilliseconds(5) };
+    private PreviewLink.Pointer last;
+    private bool released;
+
+    private void Pass()
+    {
+        if (!IsLive)
+        {
+            waiting.Clear();
+            last = PreviewLink.Pointer.Move;
+            released = true;
+        }
+        while (waiting.TryPeek(out var next))
+        {
+            if ((next.Kind != PreviewLink.Pointer.Move || last != PreviewLink.Pointer.Move) && !link.InputTaken) break;
+            if (next.Kind == PreviewLink.Pointer.Down && IsLoading?.Invoke() == true) break;
+            link.Send(waiting.Dequeue());
+            last = next.Kind;
+            if (last != PreviewLink.Pointer.Move) released = last == PreviewLink.Pointer.Up;
+        }
+        if (released && link.InputTaken && waiting.Count == 0) IsPressed = false;
+        pacer.IsEnabled = waiting.Count > 0 || released && IsPressed;
     }
 
     #endregion

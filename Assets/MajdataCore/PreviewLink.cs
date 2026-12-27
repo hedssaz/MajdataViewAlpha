@@ -114,6 +114,9 @@ namespace MajdataCore
             this[InputHeadAt] = head + 1;
         }
 
+        // Whether View has taken every event so far.
+        public bool InputTaken => this[InputTailAt] >= this[InputHeadAt];
+
         public bool TryReceive(out Input input)
         {
             input = default;

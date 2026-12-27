@@ -106,6 +106,7 @@ public partial class MainWindow
         {
             preview = new EmbeddedPreview(AlphaSession.Current!);
             preview.LiveChanged += live => previewNotice!.IsVisible = !live;
+            preview.IsLoading = () => !EffectPreviewActive && pendingNotePreviewSend is { IsCompleted: false };
             preview.FullScreenAsked += () => MovePreview(false, true);
             preview.AddHandler(InputElement.PointerPressedEvent, (_, _) => SayPauseFirst(), handledEventsToo: true);
             previewPane!.Children.Insert(0, preview);
