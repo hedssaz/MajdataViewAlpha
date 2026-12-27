@@ -32,7 +32,8 @@ internal sealed class PreeditText : VisualLineElementGenerator
         };
         area.TextView.ScrollOffsetChanged += (_, _) => client.CaretMoved();
         area.LostFocus += (_, _) => Show("");
-        area.AddHandler(InputElement.KeyDownEvent, (_, _) => late = null, RoutingStrategies.Tunnel, true);
+        // The shortcut that committed the text passes here too, already handled.
+        area.AddHandler(InputElement.KeyDownEvent, (_, e) => { if (!e.Handled) late = null; }, RoutingStrategies.Tunnel, true);
         area.AddHandler(InputElement.TextInputEvent, (_, e) =>
         {
             if (committing) inserted = true;
@@ -159,7 +160,11 @@ internal sealed class PreeditText : VisualLineElementGenerator
             }
         }
 
-        public override void SetPreeditText(string? value) => owner.Show(value ?? "");
+        public override void SetPreeditText(string? value)
+        {
+            if (!string.IsNullOrEmpty(value)) owner.late = null;
+            owner.Show(value ?? "");
+        }
         internal void Abandon() { owner.Show(""); RequestReset(); }
         internal void CaretMoved()
         {
