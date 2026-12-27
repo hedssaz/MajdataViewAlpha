@@ -129,7 +129,7 @@ internal sealed class EffectPanel : Window
 
     private FrameworkElement CreateCategory(int index)
     {
-        var row = CreateRow(EffectCatalog.Categories[index].For(language), 56);
+        var row = CreateRow(EffectCatalog.Categories[index].For(language), 64);
         ((FrameworkElement)row.Children[0]).VerticalAlignment = VerticalAlignment.Top;
         ((FrameworkElement)row.Children[0]).Margin = new Thickness(0, 5, 0, 0);
         row.Margin = new Thickness(0);
@@ -595,7 +595,7 @@ internal sealed class EffectPanel : Window
         foreach (var target in command.Grammar.targets)
         {
             var check = CreateCheck(EffectCatalog.Targets[target].For(language), command.Targets.Contains(target));
-            check.MinWidth = 88;
+            check.MinWidth = 96;
             check.Margin = new Thickness(0, 0, 6, 6);
             check.Click += (_, _) =>
             {

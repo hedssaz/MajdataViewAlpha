@@ -77,7 +77,7 @@ internal static class EffectCatalog
             new[] { Amount(Strength, "0.5", 0, 3, 0.05), Time("0.5") }),
         new("ZOOM", 3, new("缩放", "Zoom", "ズーム"),
             new("放大或缩小整个盘面，1 是原大小。", "Zooms the playfield in or out; 1 is normal.", "盤面全体を拡大・縮小します。1 が通常です。"),
-            new[] { Amount(Scale, "1.5", 0.1, 4, 0.05), Time("0.5") }),
+            new[] { Amount(Scale, "1.2", 0.1, 4, 0.05), Time("0.5") }),
         new("ROTATE", 3, new("旋转", "Rotate", "回転"),
             new("绕中心转动盘面，单位是度。", "Turns the playfield around its centre, in degrees.", "盤面を中心の周りに回します（度）。"),
             new[] { Amount(Angle, "30", -180, 180, 1), Time("0.5"), Flag("False", BackgroundToo) }),
@@ -86,8 +86,10 @@ internal static class EffectCatalog
                 "盤面をずらします。0.1 で画面の約 1/10 です。"),
             new[]
             {
-                new EffectParameter("x", EffectInput.Slider, new("左右", "Sideways", "左右"), "0.1", -1, 1),
-                new EffectParameter("y", EffectInput.Slider, new("上下", "Up / down", "上下"), "0.1", -1, 1),
+                new EffectParameter("x", EffectInput.Slider, new("左右", "Sideways", "左右"), "0.1", -1, 1,
+                    Hint: new("正数往右，负数往左", "Positive is to the right", "正の値で右へ")),
+                new EffectParameter("y", EffectInput.Slider, new("上下", "Up / down", "上下"), "0.1", -1, 1,
+                    Hint: new("正数往上，负数往下", "Positive is up", "正の値で上へ")),
                 Time("0.5"), Flag("False", BackgroundToo)
             }),
         new("SHAKE", 3, new("震动", "Shake", "揺れ"),
@@ -122,8 +124,10 @@ internal static class EffectCatalog
             {
                 new EffectParameter("content", EffectInput.Text, new("内容", "Text", "内容"), "\"字幕\""),
                 new EffectParameter("duration", EffectInput.Time, new("显示多久", "Shown for", "表示時間"), "2", Optional: true),
-                new EffectParameter("x", EffectInput.Slider, new("左右", "Sideways", "左右"), "0", -0.5, 0.5, Optional: true),
-                new EffectParameter("y", EffectInput.Slider, new("上下", "Up / down", "上下"), "0", -0.5, 0.5, Optional: true),
+                new EffectParameter("x", EffectInput.Slider, new("左右", "Sideways", "左右"), "0", -0.5, 0.5, Optional: true,
+                    Hint: new("0 在正中，正数往右", "0 is the middle, positive is to the right", "0 が中央、正の値で右へ")),
+                new EffectParameter("y", EffectInput.Slider, new("上下", "Up / down", "上下"), "0", -0.5, 0.5, Optional: true,
+                    Hint: new("0 在正中，正数往下", "0 is the middle, positive is down", "0 が中央、正の値で下へ")),
                 new EffectParameter("size", EffectInput.Slider, new("字号", "Size", "サイズ"), "60", 8, 200, 1, true),
                 Hidden("font"), Hidden("index"),
                 new EffectParameter("style", EffectInput.Choice, new("出现方式", "Appears", "出し方"), "Fade", Optional: true),

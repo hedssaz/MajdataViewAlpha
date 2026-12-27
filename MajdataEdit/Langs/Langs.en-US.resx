@@ -1381,5 +1381,5 @@ E <Fade*(False,8:1)><PVOVERLAY*(False)><COLOR*star=NULL><SIZE*star=NULL>,E
   <data name="PreviewStopped" xml:space="preserve"><value>The preview keeps quitting. Your chart is not affected.</value></data>
   <data name="PreviewRestart" xml:space="preserve"><value>Start Again</value></data>
   <data name="PreviewFullScreen" xml:space="preserve"><value>The preview is in full screen.</value></data>
-  <data name="EffectPanel" xml:space="preserve"><value>Effect Panel</value></data>
+  <data name="EffectPanel" xml:space="preserve"><value>Effects</value></data>
 </root>
