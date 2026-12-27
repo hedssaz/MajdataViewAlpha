@@ -32,10 +32,6 @@ internal static class MediaChartCreation
                 if (!File.Exists(pair.Item1)) continue;
                 File.Move(pair.Item1, pair.Item2); committed.Add(pair.Item2);
             }
-            // Rename selected media in its own folder only after creation succeeds.
-            if ((copyAudio || video && !existingPv) &&
-                Path.GetDirectoryName(Path.GetFullPath(source))!.Equals(Path.GetFullPath(folder), StringComparison.OrdinalIgnoreCase))
-                File.Delete(source);
         }
         catch
         {
