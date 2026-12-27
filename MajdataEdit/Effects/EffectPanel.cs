@@ -77,7 +77,7 @@ internal sealed class EffectPanel : Window
         rows.Focusable = true;
         rows.FocusVisualStyle = null;
         rows.PreviewMouseLeftButtonDown += (_, _) => drag = new object();
-        rows.GotKeyboardFocus += (_, _) => drag = new object();
+        rows.GotKeyboardFocus += (_, _) => { if (Mouse.LeftButton != MouseButtonState.Pressed) drag = new object(); };
         page.IsVisibleChanged += (_, _) => { if (!page.IsVisible) editor.EndEffectPreview(); };
         page.PreviewKeyDown += (_, e) =>
         {
