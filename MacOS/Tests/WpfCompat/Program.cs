@@ -65,7 +65,7 @@ internal static class Program
         AppBuilder.Configure<TestApp>().UseSkia().UseHarfBuzz().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
             .SetupWithLifetime(lifetime);
         foreach (var test in new Action[] { Mouse, Order, Capture, Toggle, Visible, KeyRoutes, Shortcuts, Animations, KeyFrames, Resources, Localisation,
-                     HostedPages, NativeWindows, FailingHandlers, Dispatching, HiddenElements, Properties, Images, Fonts, Editor, EditorClicks, FocusAfterMenus, InputMethod, DocumentSwitch, Autosave, RenderTimer, WindowGroups, Screen })
+                     HostedPages, NativeWindows, FailingHandlers, Dispatching, HiddenElements, Properties, Images, Fonts, Editor, EditorClicks, FocusAfterMenus, InputMethod, DocumentSwitch, Autosave, RenderTimer, WindowGroups, Screen, EntranceCurves, EntranceRequests, EntrancePictures })
         {
             Console.WriteLine("-- " + test.Method.Name);
             test();
@@ -777,5 +777,75 @@ internal static class Program
         Check("work area inside the screen", area.Width > 300 && area.Y >= 0 && area.Bottom <= SystemParameters.PrimaryScreenHeight && SystemParameters.PrimaryScreenWidth >= area.Width);
         using var pool = new Cocoa.Pool();
         Check("file type class is loaded", Cocoa.Class("UTType") != IntPtr.Zero && Cocoa.Class("NSOpenPanel") != IntPtr.Zero);
+    }
+
+    // The formulas of the Windows original in MajdataEdit/StartupPresentation.cs.
+    private static void EntranceCurves()
+    {
+        const double rebound = 2.4;
+        var times = Enumerable.Range(0, 101).Select(step => step / 100d).ToArray();
+        bool Same(MajdataEdit.EntranceMotion.Curve curve, Func<double, double> original) =>
+            times.All(time => Math.Abs(curve.At(time) - original(time)) < 1e-12);
+        Check("the editor grows along the original curve", Same(MajdataEdit.EntranceMotion.Smoothstep, t => t * t * (3 - 2 * t)));
+        Check("View is squeezed along the original curve", Same(MajdataEdit.EntranceMotion.Squeeze, t => t * t));
+        Check("both spring along the original curve", Same(MajdataEdit.EntranceMotion.Spring,
+            t => 1 + (rebound + 1) * Math.Pow(t - 1, 3) + rebound * Math.Pow(t - 1, 2)));
+        Check("the spring overshoots", times.Max(MajdataEdit.EntranceMotion.Spring.At) > 1.1);
+
+        // Shadows reach from nothing to about 55 % black beside an active window.
+        var worst = times.SelectMany(time => new[] { .1, .2, .3, .4, .55 }.Select(shadow =>
+            Math.Abs(1 - (1 - shadow * time) * (1 - shadow * (1 - MajdataEdit.EntranceMotion.ShadowFade.At(time))) - shadow))).Max();
+        Check("the shadow stays the same while the windows change places", worst < .03);
+
+        var editor = new Rect(600, 140, 800, 600);
+        var centre = MajdataEdit.EntranceMotion.Centre(editor, new Rect(-1000, 30, 1000, 900));
+        Check("the editor waits in the middle of its own display", centre, new Point(-900, 140));
+        var view = new Rect(100, 140, 500, 600);
+        Check("the squeeze moves View by a tenth of its width", Math.Abs(MajdataEdit.EntranceMotion.Squeezed(view, 350) * 250 - 50) < 1e-9);
+        Check("the squeeze never passes View's place", MajdataEdit.EntranceMotion.Squeezed(view, 110), 1d);
+        Check("View already in its place", MajdataEdit.EntranceMotion.Squeezed(view, 100), 0d);
+    }
+
+    private static void EntranceRequests()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+        var request = MajdataCore.MacEntrance.ShowRequest(1234.5, .1);
+        double At(double now) => Math.Round(MajdataCore.MacEntrance.Visibility(request, now), 6);
+        Check("View stays hidden until its time", At(1234.4), 0d);
+        Check("View fades in", At(1234.55), .5);
+        Check("View is visible afterwards", At(1300), 1d);
+        var capture = MajdataCore.MacEntrance.CaptureRequest(1234.5);
+        Check("View takes its picture when nothing moves", (MajdataCore.MacEntrance.MayCapture(capture, 1234.4), MajdataCore.MacEntrance.MayCapture(capture, 1234.5)), (false, true));
+        CultureInfo.CurrentCulture = culture;
+        foreach (var damaged in new[] { "", "1", "x y", "1234.5 0", "1 2 3" })
+            Check($"the request '{damaged}' shows View at once", MajdataCore.MacEntrance.Visibility(damaged, 0), 1d);
+        var before = MajdataCore.MacEntrance.Now;
+        Check("the shared clock runs in seconds", MajdataCore.MacEntrance.Now - before is >= 0 and < 1 && before > 0);
+    }
+
+    private static void EntrancePictures()
+    {
+        var folder = Directory.CreateTempSubdirectory("MajdataEntrance").FullName;
+        var path = Path.Combine(folder, MajdataCore.MacEntrance.PictureFile);
+        void Save(int missing)
+        {
+            using var writer = new BinaryWriter(File.Create(path));
+            foreach (var value in new[] { 10.5, 20, 30, 40 }) writer.Write(value);
+            foreach (var value in new[] { 2, 3, 12 }) writer.Write(value);
+            writer.Write(4);
+            writer.Write("icc!"u8);
+            writer.Write(36);
+            writer.Write(Enumerable.Range(0, 36 - missing).Select(index => (byte)index).ToArray());
+        }
+        Save(0);
+        var picture = MajdataCore.MacWindowPicture.Read(path);
+        Check("the frame of a picture arrives", (picture.X, picture.Y, picture.Width, picture.Height), (10.5, 20d, 30d, 40d));
+        Check("the pixels of a picture arrive", (picture.PixelWidth, picture.PixelHeight, picture.Stride, picture.Pixels.Length, picture.Pixels[35]), (2, 3, 12, 36, (byte)35));
+        picture.Write(path + "2");
+        Check("a picture is written as it was read", File.ReadAllBytes(path).SequenceEqual(File.ReadAllBytes(path + "2")));
+        Save(1);
+        Check("half a picture is refused", Throws<InvalidDataException>(() => MajdataCore.MacWindowPicture.Read(path)));
+        Directory.Delete(folder, true);
     }
 }

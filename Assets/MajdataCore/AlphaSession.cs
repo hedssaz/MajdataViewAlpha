@@ -310,7 +310,7 @@ namespace MajdataCore
         public Process StartProcess(string executable, bool view, bool batchWorker = false, string playbackViewSession = null, string startupOrigin = null)
         {
             if (view)
-                foreach (var name in new[] { "view-ready", "view-window", "startup-frame.png", "startup-capture", "startup-show" })
+                foreach (var name in new[] { "view-ready", "view-window", "startup-frame.png", "startup-capture", "startup-show", "startup-hidden", "startup-picture" })
                     File.Delete(Path.Combine(DirectoryPath, name));
             if (batchWorker && !view)
                 File.WriteAllText(Path.Combine(DirectoryPath, "background-worker"), "1");

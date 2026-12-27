@@ -240,7 +240,14 @@ public sealed class MacWindowBridge : MonoBehaviour
         class_replaceMethod(type, selector, Marshal.GetFunctionPointerForDelegate(constrain), method_getTypeEncoding(method));
     }
 
-    private static IntPtr Window()
+    internal static MacWindowPicture Photograph()
+    {
+        var window = Window();
+        var frame = SendRect(window, Selector("frame"));
+        return MacEntrance.Photograph(window, frame.X, PrimaryHeight() - frame.Y - frame.Height, frame.Width, frame.Height);
+    }
+
+    internal static IntPtr Window()
     {
         var windows = Send(Application(), Selector("windows"));
         var count = SendCount(windows, Selector("count"));

@@ -24,6 +24,9 @@ internal sealed partial class LauncherService
 
     public void LaunchIndependent(string? startupOrigin)
     {
+#if MACOS
+        if (MajdataMac.PetWindow.ReducesMotion) startupOrigin = null;
+#endif
         var editPath = ResolveExecutable(Settings.EditPath, EditCandidates());
         var viewPath = ResolveExecutable(Settings.ViewPath, ViewCandidates());
         if (editPath == null) throw new FileNotFoundException(L("MissingEdit"));
