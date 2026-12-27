@@ -22,7 +22,7 @@ public partial class MainWindow
                 e.Handled = true;
                 zoom(1 + e.Delta.X, e);
                 pinched = Stopwatch.GetTimestamp();
-            }, RoutingStrategies.Tunnel);
+            });
             element.AddHandler(InputElement.PointerWheelChangedEvent, (_, e) => e.Handled |= IsPinching, RoutingStrategies.Tunnel);
         }
         On(FumenContent, (scale, _) =>
