@@ -11,22 +11,21 @@ namespace MajdataCore
     //
     // Pictures are IOSurfaces. View sends each one to Edit once, as a Mach port, through a service named
     // after the session. Everything else is a page of memory that both map from the session folder:
-    // which picture is newest, the size Edit wants, and the pointer events for View. Edit sends an
-    // empty message before every display refresh, and View starts one picture for each.
+    // which picture is newest, the size Edit wants, and the pointer events for View.
     public sealed class PreviewLink : IDisposable
     {
-        // Edit may hold the pictures of its last three frames. One more is the newest, and two are being drawn.
+        // Edit and the window server may still use two or three pictures, and the GPU draws up to two more.
         public const int Slots = 6;
         public const string Marker = "preview-embedded";
-        public enum Message { Hello = 1, Surface = 2, Tick = 3 }
+        public enum Message { Hello = 1, Surface = 2, Finished = 3, Gone = 72 }
         public enum Pointer { Move, Down, Up, Wheel }
 
-        public struct Frame { public long Number, Surface; public int Slot, Width, Height; public long Started, Finished; }
+        public struct Frame { public long Number, Surface; public int Slot, Width, Height; }
         public struct Input { public Pointer Kind; public int Button; public float X, Y; public long Modifiers; }
         public struct Received { public Message Kind; public uint Port; public int Slot, Width, Height; public long Surface; public int Sender; }
 
         private const int Length = 16384, SlotBase = 256, SlotSize = 64, InputBase = 1024, InputSize = 32, Inputs = 128;
-        private const int NewestAt = 0, WantedAt = 8, InputHeadAt = 16, InputTailAt = 24, DroppedAt = 32;
+        private const int NewestAt = 0, WantedAt = 8, InputHeadAt = 16, InputTailAt = 24;
         private readonly MemoryMappedFile file;
         private readonly MemoryMappedViewAccessor view;
         private readonly IntPtr memory;
@@ -57,7 +56,6 @@ namespace MajdataCore
         // The number of the newest finished picture, and where it is.
         public long Newest => this[NewestAt];
         public void Reset() => this[NewestAt] = 0;
-        public long Dropped { get => this[DroppedAt]; set => this[DroppedAt] = value; }
 
         public (int Width, int Height) Wanted
         {
@@ -76,8 +74,6 @@ namespace MajdataCore
             var at = SlotAt(frame.Slot);
             this[at + 8] = frame.Surface;
             this[at + 16] = (long)frame.Width << 32 | (uint)frame.Height;
-            this[at + 24] = frame.Started;
-            this[at + 32] = frame.Finished;
             this[at] = frame.Number;
             this[NewestAt] = frame.Number << 8 | (uint)frame.Slot;
         }
@@ -87,12 +83,9 @@ namespace MajdataCore
             var slot = (int)(newest & 0xFF);
             var at = SlotAt(slot);
             var size = this[at + 16];
-            frame = new Frame { Number = newest >> 8, Slot = slot, Surface = this[at + 8], Width = (int)(size >> 32), Height = (int)size,
-                Started = this[at + 24], Finished = this[at + 32] };
-            return newest != 0 && IsCurrent(frame);
+            frame = new Frame { Number = newest >> 8, Slot = slot, Surface = this[at + 8], Width = (int)(size >> 32), Height = (int)size };
+            return newest != 0 && this[at] == frame.Number;
         }
-
-        public bool IsCurrent(in Frame frame) => this[SlotAt(frame.Slot)] == frame.Number;
 
         public void Send(in Input input)
         {
@@ -125,8 +118,8 @@ namespace MajdataCore
         #region Mach messages
 
         private const int HeaderSize = 24, MessageSize = 64, TrailerSize = 52;
-        private const int SendMessage = 1, ReceiveMessage = 2, SendTimeout = 0x10, ReceiveTimeout = 0x100, AuditTrailer = 3 << 24;
-        private const int MoveSend = 17, CopySend = 19, MakeSend = 20;
+        private const int SendMessage = 1, ReceiveMessage = 2, SendTimeout = 0x10, AuditTrailer = 3 << 24;
+        private const int MoveSend = 17, CopySend = 19, MakeSend = 20, MakeSendOnce = 21;
 
         public static uint NewPort()
         {
@@ -150,7 +143,8 @@ namespace MajdataCore
             get { Check(task_get_special_port(task_self_trap(), 4, out var port), "task_get_special_port"); return port; }
         }
 
-        public static bool SendHello(uint editor, uint ticks) => Send(editor, Message.Hello, ticks, MakeSend, default);
+        // The port is never read. Edit learns from the kernel when it disappears, together with View.
+        public static bool SendHello(uint editor, uint own) => Send(editor, Message.Hello, own, MakeSend, default);
 
         // The port names the surface and is given away.
         public static bool SendSurface(uint editor, uint port, in Frame frame) => Send(editor, Message.Surface, port, MoveSend, frame);
@@ -175,29 +169,31 @@ namespace MajdataCore
             finally { Marshal.FreeHGlobal(message); }
         }
 
-        // False once View is gone. A View that is behind has enough of them waiting.
-        public static bool SendTick(uint view)
+        // Tells Edit to look for the newest picture. One that is behind has enough of these waiting.
+        public static void SendFinished(uint editor)
         {
-            const int timedOut = 0x10000004;
             var message = Marshal.AllocHGlobal(HeaderSize);
             try
             {
-                Header(message, CopySend, HeaderSize, view, 0, Message.Tick);
-                return mach_msg(message, SendMessage | SendTimeout, HeaderSize, 0, 0, 0, 0) is 0 or timedOut;
+                Header(message, CopySend, HeaderSize, editor, 0, Message.Finished);
+                mach_msg(message, SendMessage | SendTimeout, HeaderSize, 0, 0, 0, 0);
             }
             finally { Marshal.FreeHGlobal(message); }
         }
 
-        // Negative waits for ever. The sender comes from the kernel, so another program cannot pretend to be View.
-        public static bool TryReceive(uint port, int milliseconds, out Received received)
+        // Message.Gone will arrive at the listening port once the program behind the other one has ended.
+        public static void Watch(uint view, uint listening) =>
+            Check(mach_port_request_notification(task_self_trap(), view, (int)Message.Gone, 1, listening, MakeSendOnce, out _), "mach_port_request_notification");
+
+        // Waits for a message. The sender comes from the kernel, so another program cannot pretend to be View.
+        public static bool TryReceive(uint port, out Received received)
         {
             const int size = MessageSize + TrailerSize;
             var message = Marshal.AllocHGlobal(size);
             received = default;
             try
             {
-                if (mach_msg(message, ReceiveMessage | AuditTrailer | (milliseconds < 0 ? 0 : ReceiveTimeout), 0, size, port,
-                        (uint)Math.Max(0, milliseconds), 0) != 0) return false;
+                if (mach_msg(message, ReceiveMessage | AuditTrailer, 0, size, port, 0, 0) != 0) return false;
                 var length = Marshal.ReadInt32(message, 4);
                 received.Kind = (Message)Marshal.ReadInt32(message, 20);
                 received.Sender = Marshal.ReadInt32(message, length + 40);
@@ -246,6 +242,7 @@ namespace MajdataCore
         [DllImport(Kernel)] private static extern int task_get_special_port(uint task, int which, out uint port);
         [DllImport(Kernel)] private static extern int mach_port_allocate(uint task, uint right, out uint port);
         [DllImport(Kernel)] private static extern int mach_port_deallocate(uint task, uint port);
+        [DllImport(Kernel)] private static extern int mach_port_request_notification(uint task, uint port, int kind, uint sync, uint notify, int disposition, out uint previous);
         [DllImport(Kernel)] private static extern int bootstrap_check_in(uint bootstrap, string name, out uint port);
         [DllImport(Kernel)] private static extern int bootstrap_look_up(uint bootstrap, string name, out uint port);
         [DllImport(Kernel)] private static extern int mach_msg(IntPtr message, int options, uint sendSize, uint receiveSize, uint receivePort, uint timeout, uint notify);

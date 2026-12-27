@@ -242,6 +242,7 @@ public sealed partial class MacWindowBridge : MonoBehaviour
 
     private static IntPtr Window()
     {
+        if (embeddedWindow != IntPtr.Zero) return embeddedWindow;
         var windows = Send(Application(), Selector("windows"));
         var count = SendCount(windows, Selector("count"));
         var best = IntPtr.Zero;

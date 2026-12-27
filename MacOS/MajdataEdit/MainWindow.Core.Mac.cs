@@ -102,6 +102,8 @@ public partial class MainWindow
         splitter.SetResourceReference(Control.TemplateProperty, "TransparentGridSplitter");
         Grid.SetColumn(splitter, 1);
         Grid.SetColumn(embeddedPreview, 2);
+        // The menu lies over the top of this row.
+        embeddedPreview.Margin = new Thickness(0, 24, 0, 0);
         row.Children.AddRange([editor, splitter, embeddedPreview]);
         host.Children.Add(row);
     }
