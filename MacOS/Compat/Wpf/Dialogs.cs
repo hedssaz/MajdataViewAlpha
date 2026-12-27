@@ -10,6 +10,9 @@ namespace System.Windows
     // NSAlert blocks like the Win32 message box, so save and close prompts keep their original flow.
     public static class MessageBox
     {
+        // Raised on the UI thread before a box appears.
+        internal static event Action? Opening;
+
         public static MessageBoxResult Show(string? text, string? caption = "", MessageBoxButton button = MessageBoxButton.OK,
             MessageBoxImage icon = MessageBoxImage.None, MessageBoxResult defaultResult = MessageBoxResult.None) =>
             Dispatcher.UIThread.CheckAccess()
@@ -67,6 +70,7 @@ namespace System.Windows
         private static (IntPtr Alert, (string Title, MessageBoxResult Result)[] Choices) Create(
             string text, string caption, MessageBoxButton button, MessageBoxImage icon, MessageBoxResult preferred)
         {
+            Opening?.Invoke();
             var alert = Cocoa.Send(Cocoa.Send(Cocoa.Class("NSAlert"), "alloc"), "init");
             // An alert grows with its text, also past the bottom of the screen, where its buttons are.
             const int mostLines = 20, charactersPerLine = 40;

@@ -110,7 +110,7 @@ static class Program
         var renamedVideo=Path.Combine(root,"rename video"); Directory.CreateDirectory(renamedVideo);
         var selectedVideo=Path.Combine(renamedVideo,"Original title.mp4"); File.Copy(source,selectedVideo);
         ((Task)method.Invoke(null,new object[]{selectedVideo,renamedVideo,true,"&title=Rename video\n"})!).GetAwaiter().GetResult();
-        Require(!File.Exists(selectedVideo) && File.ReadAllBytes(Path.Combine(renamedVideo,"pv.mp4")).SequenceEqual(File.ReadAllBytes(source)),"Selected video must become pv.mp4 after successful conversion");
+        Require(File.Exists(selectedVideo) && File.ReadAllBytes(Path.Combine(renamedVideo,"pv.mp4")).SequenceEqual(File.ReadAllBytes(source)),"Selected video must be copied to pv.mp4 and stay in place");
         var directVideo=Path.Combine(root,"direct video"); Directory.CreateDirectory(directVideo);
         var directPv=Path.Combine(directVideo,"pv.mp4"); File.Copy(source,directPv);
         ((Task)method.Invoke(null,new object[]{directPv,directVideo,true,"&title=Direct video\n"})!).GetAwaiter().GetResult();
@@ -118,7 +118,7 @@ static class Program
         var directAudio=Path.Combine(root,"direct audio"); Directory.CreateDirectory(directAudio);
         var selectedAudio=Path.Combine(directAudio,"song.mp3"); File.WriteAllBytes(selectedAudio,before);
         ((Task)method.Invoke(null,new object[]{selectedAudio,directAudio,false,"&title=Direct audio\n"})!).GetAwaiter().GetResult();
-        Require(!File.Exists(selectedAudio)&&before.SequenceEqual(File.ReadAllBytes(Path.Combine(directAudio,"track.mp3")))&&File.Exists(Path.Combine(directAudio,"maidata.txt")),"Selected MP3 must become track.mp3 beside maidata.txt without transcoding");
+        Require(before.SequenceEqual(File.ReadAllBytes(selectedAudio))&&before.SequenceEqual(File.ReadAllBytes(Path.Combine(directAudio,"track.mp3")))&&File.Exists(Path.Combine(directAudio,"maidata.txt")),"Selected MP3 must be copied to track.mp3 beside maidata.txt without transcoding, and stay in place");
         Require(Directory.GetFiles(directAudio).Select(Path.GetFileName).Contains("track.mp3", StringComparer.Ordinal),
             "Audio basename must be track, with one lowercase .mp3 extension");
         var failedFolder=Path.Combine(root,"invalid chart");

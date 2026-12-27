@@ -32,7 +32,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-#if !MACOS
+#if MACOS
+        PrepareStartupPresentation();
+#else
         if (!IsBatchWorker && startupPresentationOrigin != null)
         {
             Opacity = 0;

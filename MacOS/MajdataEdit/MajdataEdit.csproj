@@ -40,7 +40,7 @@
         <Compile Include="../MajdataLauncher/AppBundles.cs" Link="AppBundles.cs" />
         <Compile Include="../Compat/Drawing/*.cs" Link="Compat/Drawing/%(Filename)%(Extension)" />
         <Compile Include="../Compat/Wpf/*.cs" Link="Compat/Wpf/%(Filename)%(Extension)" />
-        <!-- The onset tools and the paired entrance animation are not part of the macOS editor. -->
+        <!-- The onset tools are not part of the macOS editor, and it has its own entrance animation. -->
         <Compile Include="$(EditRoot)**/*.cs" LinkBase="Editor"
                  Exclude="$(EditRoot)bin/**;$(EditRoot)obj/**;$(EditRoot)tools/**;$(EditRoot)**/._*;$(EditRoot)Properties/**;$(EditRoot)Langs/**;$(EditRoot)App.xaml.cs;$(EditRoot)StartupPresentation.cs;$(EditRoot)AutoOnsetRunner.cs;$(EditRoot)MainWindow.AutoOnset.cs;$(EditRoot)SubWindow/AutoOnsetWindow.xaml.cs" />
         <Compile Include="$(RepoRoot)SessionUi/*.cs" LinkBase="Sessions" Exclude="$(RepoRoot)SessionUi/._*" />

@@ -22,6 +22,9 @@ internal static class PetWindow
         }
     }
 
+    internal static bool ReducesMotion =>
+        (Cocoa.SendInteger(Cocoa.Send(Cocoa.Class("NSWorkspace"), "sharedWorkspace"), "accessibilityDisplayShouldReduceMotion") & 1) != 0;
+
     // An NSPoint or NSSize.
     internal static NativePoint Pair(IntPtr target, string selector) => Location(target, sel_registerName(selector));
 

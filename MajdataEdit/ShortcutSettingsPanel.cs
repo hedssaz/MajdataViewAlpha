@@ -40,7 +40,7 @@ internal sealed class ShortcutSettingsPanel : Window
 
     private static readonly (string Field, string Name)[] Shortcuts =
     {
-        ("PlayPauseKey", "播放／暂停"), ("PlayStopKey", "终止播放"),
+        ("PlayPauseKey", "播放／停止"), ("PlayStopKey", "播放／暂停"),
         ("SaveKey", "保存谱面"), ("SendViewerKey", "发送到 View"),
         ("IncreasePlaybackSpeedKey", "加快播放"), ("DecreasePlaybackSpeedKey", "减慢播放"),
         ("FindKey", "查找"), ("MirrorLeftRightKey", "左右镜像"),

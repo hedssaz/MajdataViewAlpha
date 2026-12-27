@@ -23,6 +23,8 @@
         <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
         <Compile Include="../../Compat/Wpf/*.cs" Link="Compat/%(Filename)%(Extension)" />
         <Compile Include="../../MajdataEdit/PreeditText.cs" Link="Editor/PreeditText.cs" />
+        <Compile Include="../../MajdataEdit/EntranceMotion.cs" Link="Editor/EntranceMotion.cs" />
+        <Compile Include="$(RepoRoot)Assets/MajdataCore/MacEntrance.cs" Link="Sessions/MacEntrance.cs" />
         <Compile Include="$(RepoRoot)SessionUi/MultiControlWindow.cs;$(RepoRoot)SessionUi/SessionTheme.cs" LinkBase="Sessions" />
         <Compile Include="$(RepoRoot)MajdataEdit/AutoSaveModule/*.cs" LinkBase="AutoSaveModule" Exclude="$(RepoRoot)MajdataEdit/AutoSaveModule/._*;$(RepoRoot)MajdataEdit/AutoSaveModule/SafeTerminationDetector.cs" />
         <Compile Include="$(RepoRoot)Collaboration/*.cs" LinkBase="Collaboration" Exclude="$(RepoRoot)Collaboration/._*" />
