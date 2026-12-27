@@ -86,13 +86,33 @@ public partial class MainWindow
 
     #region View window
 
+    // Null when View has its own window.
+    private readonly MajdataMac.EmbeddedPreview? embeddedPreview =
+        MajdataMac.EmbeddedPreview.Enabled && AlphaSession.Current is { IsBackgroundWorker: false } session ? new(session) : null;
+
+    // Between the text and the tools, above the footer and the waveform.
+    private void PlaceEmbeddedPreview(Grid host, Grid editor)
+    {
+        if (embeddedPreview == null) return;
+        host.Children.Remove(editor);
+        var row = new Grid { ColumnDefinitions = new("*,5,1.2*") };
+        row.ColumnDefinitions[0].MinWidth = 200;
+        row.ColumnDefinitions[2].MinWidth = 200;
+        var splitter = new GridSplitter { ResizeDirection = GridResizeDirection.Columns, Background = Brushes.Transparent };
+        splitter.SetResourceReference(Control.TemplateProperty, "TransparentGridSplitter");
+        Grid.SetColumn(splitter, 1);
+        Grid.SetColumn(embeddedPreview, 2);
+        row.Children.AddRange([editor, splitter, embeddedPreview]);
+        host.Children.Add(row);
+    }
+
     private static string? FindMajdataViewExecutable() => ViewApp.Executable;
 
     private static bool ViewIsVisible() => AlphaSession.Current is { } session && ViewApp.IsVisible(session);
 
     private void InternalSwitchWindow(bool moveToPlace = true)
     {
-        if (AlphaSession.Current is not { } session) return;
+        if (embeddedPreview != null || AlphaSession.Current is not { } session) return;
         ViewApp.Activate(session);
         if (moveToPlace) InternalMoveWindow();
     }
@@ -100,7 +120,7 @@ public partial class MainWindow
     // The windows belong to two apps, so macOS brings only Edit's forward.
     internal void BringViewAlong()
     {
-        if (AlphaSession.Current is not { } session || Native is not { IsVisible: true, WindowState: not WindowState.Minimized } window ||
+        if (embeddedPreview != null || AlphaSession.Current is not { } session || Native is not { IsVisible: true, WindowState: not WindowState.Minimized } window ||
             window.TryGetPlatformHandle() is not Avalonia.Platform.IMacOSTopLevelPlatformHandle handle) return;
         ViewApp.PlaceBelow(session, MajdataMac.Cocoa.SendInteger(handle.NSWindow, "windowNumber"));
     }
@@ -109,7 +129,7 @@ public partial class MainWindow
     private void InternalMoveWindow()
     {
         // Never resize View while recording; changing frame dimensions breaks the ffmpeg pipe.
-        if (lastEditorState == EditorControlMethod.Record || AlphaSession.Current is not { } session || Native is not { } window) return;
+        if (embeddedPreview != null || lastEditorState == EditorControlMethod.Record || AlphaSession.Current is not { } session || Native is not { } window) return;
         var frame = window.FrameSize ?? window.ClientSize;
         var titleBar = ViewApp.Read(session) is { } view ? view.Frame.Height - view.Content.Height : frame.Height - window.ClientSize.Height;
         var side = frame.Height - titleBar;

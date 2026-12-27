@@ -76,6 +76,9 @@ public partial class MainWindow
         Grid.SetColumn(DecorationBgHost, 0); Grid.SetColumnSpan(DecorationBgHost, 1);
         host.Children.Add(DecorationBgHost);
         host.Children.Add(editor);
+#if MACOS
+        PlaceEmbeddedPreview(host, editor);
+#endif
         Panel.SetZIndex(Cover, 10);
         Cover.Margin = new Thickness(0);
         Cover.StrokeThickness = 0;

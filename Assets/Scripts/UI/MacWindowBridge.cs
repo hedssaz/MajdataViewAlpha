@@ -13,7 +13,7 @@ using UnityEngine;
 // session folder and View applies them to its own window. Frames are "x y width height" in
 // points, measured from the top left corner of the primary display. View reports its own as
 // "x y width height contentWidth contentHeight visible".
-public sealed class MacWindowBridge : MonoBehaviour
+public sealed partial class MacWindowBridge : MonoBehaviour
 {
     private const float PollInterval = 0.05f;
     private const int EditorGoneChecks = 3;
@@ -27,7 +27,7 @@ public sealed class MacWindowBridge : MonoBehaviour
     private static void LeaveAgentMode()
     {
         const long regular = 0;
-        if (AlphaSession.Current?.IsBackgroundWorker != true)
+        if (AlphaSession.Current?.IsBackgroundWorker != true && !PreviewLink.IsEmbedded(AlphaSession.Current))
             SendLong(Application(), Selector("setActivationPolicy:"), regular);
     }
 
@@ -149,17 +149,17 @@ public sealed class MacWindowBridge : MonoBehaviour
             SendObject(window, Selector("setTitle:"), Text(value));
         else if (request == "view-activate")
         {
-            if (AlphaSession.Current.IsBackgroundWorker) return;
+            if (AlphaSession.Current.IsBackgroundWorker || embedded) return;
             SendBool(Application(), Selector("activateIgnoringOtherApps:"), true);
             SendObject(window, Selector("makeKeyAndOrderFront:"), IntPtr.Zero);
         }
         else if (request == "view-below")
         {
             const long below = -1;
-            if (AlphaSession.Current.IsBackgroundWorker || Screen.fullScreen || !long.TryParse(value, out var editor)) return;
+            if (AlphaSession.Current.IsBackgroundWorker || embedded || Screen.fullScreen || !long.TryParse(value, out var editor)) return;
             OrderWindow(window, Selector("orderWindow:relativeTo:"), below, editor);
         }
-        else if (!AlphaInstanceBadge.Recording && TryParse(value, out var frame))
+        else if (!AlphaInstanceBadge.Recording && !embedded && TryParse(value, out var frame))
         {
             frame.Y = PrimaryHeight() - frame.Y - frame.Height;
             if (request == "view-content")
@@ -185,7 +185,7 @@ public sealed class MacWindowBridge : MonoBehaviour
         }
         if (lastFrame == null) return;
         // Edit paces its frames differently while nothing of this window can be seen.
-        var seen = window != IntPtr.Zero && (SendCount(window, Selector("occlusionState")) & visible) != 0;
+        var seen = !embedded && window != IntPtr.Zero && (SendCount(window, Selector("occlusionState")) & visible) != 0;
         Publish(lastFrame + (seen ? " 1" : " 0"));
     }
 
