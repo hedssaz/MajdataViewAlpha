@@ -396,6 +396,7 @@ public class EditorSetting
     public int FontPresetVersion = 1;
     public bool EnableVisualChartEditor = true;
     public bool TextFollow = true;
+    public int TextFollowEffect; // 0 = colour the notes (default), 1 = caret only
     public bool PlaybackFollow = true;
     public int QuickControlDefaultsVersion = 1;
     public bool EditorLightTheme = false;

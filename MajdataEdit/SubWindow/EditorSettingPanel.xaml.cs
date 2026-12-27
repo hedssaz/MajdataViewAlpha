@@ -85,7 +85,7 @@ public partial class EditorSettingPanel : Window
     private void ApplySettingsCategory()
     {
         if(SettingsFields == null) return;
-        var editRows = new HashSet<int> { 0, 1, 3, 6, 14, 15, 16, 21, 25 };
+        var editRows = new HashSet<int> { 0, 1, 3, 6, 12, 14, 15, 16, 21, 25 };
         foreach(var item in SettingsFields.Children.OfType<FrameworkElement>())
         {
             // The hidden legacy checkboxes still participate in serialization.
@@ -139,6 +139,7 @@ public partial class EditorSettingPanel : Window
         BackgroundFitMode.SelectedIndex = Math.Clamp(window.editorSetting.BackgroundFitMode, 0, 1);
         EditorFontPreset.SelectedIndex = Math.Clamp(window.editorSetting.EditorFontPreset, 0, EditorFontPreset.Items.Count - 1);
         ShowFontSize();
+        FollowEffect.SelectedIndex = Math.Clamp(window.editorSetting.TextFollowEffect, 0, 1);
         ViewDisplayFont.SelectedIndex = Math.Clamp(window.editorSetting.ViewDisplayFontPreset, 0,
             ViewDisplayFont.Items.Count - 1);
         LoadFontChoices(window.editorSetting.EditorFontFile, window.editorSetting.ViewDisplayFontFile);
@@ -325,6 +326,7 @@ public partial class EditorSettingPanel : Window
         var oldFontPreset = window.editorSetting.EditorFontPreset;
         var oldEditorFontFile = window.editorSetting.EditorFontFile;
         var oldFontSize = window.editorSetting.FontSize;
+        var oldFollowEffect = window.editorSetting.TextFollowEffect;
         var oldViewDisplayFontPreset = window.editorSetting.ViewDisplayFontPreset;
         var oldViewFontFile = window.editorSetting.ViewDisplayFontFile;
         var oldBackgroundStyle = window.editorSetting.EditorBackgroundStyle;
@@ -365,6 +367,7 @@ public partial class EditorSettingPanel : Window
             window.editorSetting.EditorFontFile = SelectedFontFile(EditorFontPreset);
             window.editorSetting.EditorFontPreset = EditorFontPreset.SelectedIndex < BuiltinFontCount ? Math.Max(0, EditorFontPreset.SelectedIndex) : 0;
             window.editorSetting.FontSize = Math.Clamp(editorFontSize, FumenEditorAdapter.SmallestFontSize, FumenEditorAdapter.LargestFontSize);
+            window.editorSetting.TextFollowEffect = FollowEffect.SelectedIndex;
             window.editorSetting.EditorBackgroundStyle = IndexToStyle(EditorBackgroundStyle.SelectedIndex);
             window.editorSetting.EditorLightTheme = false;
             window.editorSetting.ChartRefreshDelay = Math.Max(1, refreshDelay);
@@ -432,7 +435,7 @@ public partial class EditorSettingPanel : Window
 
         if (appearanceChanged)
             window.ApplyEditorAppearance();
-        if (appearanceChanged || waveSkinChanged)
+        if (appearanceChanged || waveSkinChanged || oldFollowEffect != window.editorSetting.TextFollowEffect)
             window.RefreshWaveNoteSkin();
         var displayChanged = waveSkinChanged ||
                              oldStarDisplayMode != window.editorSetting.StarDisplayMode ||

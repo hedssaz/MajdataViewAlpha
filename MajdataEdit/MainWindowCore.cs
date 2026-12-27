@@ -260,7 +260,7 @@ public partial class MainWindow : Window
         if (SimaiProcess.notelist.Count > noteGroupIndex + 1 && noteGroupIndex >= 0)
         {
             var theNote = SimaiProcess.notelist[noteGroupIndex];
-            fumenEditor.SelectLineColumn(theNote.rawTextPositionY, theNote.rawTextPositionX);
+            fumenEditor.Follow(theNote.rawTextPositionY, theNote.rawTextPositionX, theNote.notesContent.Length);
         }
     }
 
@@ -1840,6 +1840,7 @@ public partial class MainWindow : Window
             try
             {
                 QueueNoteMonitorRefresh();
+                ShowKaraoke();
                 DrawWaveCore();
             }
             finally

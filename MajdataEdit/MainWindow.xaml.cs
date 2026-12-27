@@ -1441,6 +1441,7 @@ public partial class MainWindow : Window
     private void FollowPlayCheck_Click(object sender, RoutedEventArgs e)
     {
         if (editorSetting != null) { editorSetting.TextFollow = FollowPlayCheck.IsChecked == true; SaveEditorSetting(); }
+        DrawWave();
         FumenContent.Focus();
     }
 
