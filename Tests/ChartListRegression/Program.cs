@@ -23,4 +23,14 @@ ChartListStore.Update(list=>list.Clear());Check(ChartListStore.Read().Count==0,"
 ChartListStore.Add(entries);
 File.Delete(Path.Combine(song,"maidata.txt"));
 Check(ChartListStore.Read().Count==0,"Deleted source chart must disappear from the list");
+var library=Path.Combine(root,"library");
+string Chart(string name){var folder=Path.Combine(library,name);Directory.CreateDirectory(folder);File.WriteAllText(Path.Combine(folder,"maidata.txt"),"");return folder;}
+var b=Chart("b 歌");var a=Chart("a");Directory.CreateDirectory(Path.Combine(library,"empty"));
+bool Finds(string[] dropped,params string[] expected)=>DroppedCharts.FindFolders(dropped).SequenceEqual(expected);
+Check(Finds(new[]{b+Path.DirectorySeparatorChar},b),"Dropped chart folder");
+Check(Finds(new[]{Path.Combine(a,"maidata.txt"),a},a),"Dropped maidata.txt, and the same chart only once");
+Check(Finds(new[]{library},a,b),"Folder of chart folders");
+Check(Finds(new[]{Path.Combine(library,"empty"),Path.Combine(root,"missing.txt")}),"Nothing to open");
+for(var i=0;i<DroppedCharts.MostInOneFolder;i++)Chart("many "+i);
+Check(Finds(new[]{library}),"A whole library does not become tabs");
 Console.WriteLine($"PASS: {checks} chart-list assertions");

@@ -457,7 +457,7 @@ public partial class MainWindow : Window
             return;
         if (e.Data.GetDataPresent(DataFormats.FileDrop) &&
             e.Data.GetData(DataFormats.FileDrop) is string[] files &&
-            files.Any(MediaTimelineEditor.CanImportFile))
+            files.Any(path => MediaTimelineEditor.CanImportFile(path) || Directory.Exists(path)))
         {
             e.Effects = DragDropEffects.Copy;
             return;
@@ -481,12 +481,11 @@ public partial class MainWindow : Window
             return;
         }
 
-        var maidataPath = files.FirstOrDefault(path =>
-            string.Equals(Path.GetFileName(path), "maidata.txt", StringComparison.OrdinalIgnoreCase));
-        if (maidataPath == null)
-            return;
-        var fileInfo = new FileInfo(maidataPath);
-        initFromFile(fileInfo.DirectoryName!);
+        var folders = DroppedCharts.FindFolders(files);
+        if (folders.Length == 0 && files.Any(Directory.Exists))
+            MessageBox.Show(this, $"没有找到可以打开的谱面。请拖入含有 maidata.txt 的文件夹，一次最多 {DroppedCharts.MostInOneFolder} 个。", GetLocalizedString("Error"));
+        foreach (var folder in folders)
+            initFromFile(folder);
     }
 
     #region MENU BARS
