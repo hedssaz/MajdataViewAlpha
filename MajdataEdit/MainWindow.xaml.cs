@@ -459,7 +459,7 @@ public partial class MainWindow : Window
             return;
         if (e.Data.GetDataPresent(DataFormats.FileDrop) &&
             e.Data.GetData(DataFormats.FileDrop) is string[] files &&
-            files.Any(path => MediaTimelineEditor.CanImportFile(path) || Directory.Exists(path)))
+            files.Any(path => MediaTimelineEditor.CanImportFile(path) || Directory.Exists(path) || DroppedCharts.IsChart(path)))
         {
             e.Effects = DragDropEffects.Copy;
             return;

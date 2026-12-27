@@ -11,11 +11,13 @@ internal static class DroppedCharts
     internal static string[] FindFolders(IEnumerable<string> paths) =>
         paths.SelectMany(FoldersIn).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
+    internal static bool IsChart(string path) => Path.GetFileName(path).Equals("maidata.txt", StringComparison.OrdinalIgnoreCase);
+
     private static IEnumerable<string> FoldersIn(string path)
     {
         path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         if (!Directory.Exists(path))
-            return Path.GetFileName(path).Equals("maidata.txt", StringComparison.OrdinalIgnoreCase) ? new[] { Path.GetDirectoryName(path)! } : Array.Empty<string>();
+            return IsChart(path) ? new[] { Path.GetDirectoryName(path)! } : Array.Empty<string>();
         if (HasChart(path)) return new[] { path };
         var charts = Directory.EnumerateDirectories(path).Where(HasChart).Take(MostInOneFolder + 1).OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase).ToArray();
         return charts.Length <= MostInOneFolder ? charts : Array.Empty<string>();

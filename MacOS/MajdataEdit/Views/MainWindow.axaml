@@ -10,7 +10,7 @@
     FontFamily="{DynamicResource UiFontFamily}" FontSize="13"
     WindowStartupLocation="CenterScreen">
 
-    <Grid x:Name="EditorRoot" Background="{DynamicResource WindowBackground}" Margin="0" DragDrop.AllowDrop="True">
+    <Grid x:Name="EditorRoot" Background="{DynamicResource WindowBackground}" Margin="0">
         <Grid.RowDefinitions>
             <RowDefinition Height="0*"/>
             <RowDefinition Height="501*"/>
