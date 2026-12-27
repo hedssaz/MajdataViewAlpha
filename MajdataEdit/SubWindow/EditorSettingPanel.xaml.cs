@@ -120,6 +120,9 @@ public partial class EditorSettingPanel : Window
         LanguageComboBox.SelectedIndex = boxIndex;
 
         RenderModeComboBox.SelectedIndex = window.editorSetting.RenderMode;
+#if MACOS
+        PreviewPlace.SelectedIndex = window.editorSetting.PreviewInOwnWindow ? 1 : 0;
+#endif
         LoadSkinChoices(window.editorSetting.Skin);
         pinkStar = window.editorSetting.PinkStar;
         UpdateStarColorSelection();
@@ -351,6 +354,9 @@ public partial class EditorSettingPanel : Window
         {
             window.editorSetting.Language = langList[LanguageComboBox.SelectedIndex];
             window.editorSetting.RenderMode = RenderModeComboBox.SelectedIndex;
+#if MACOS
+            window.editorSetting.PreviewInOwnWindow = PreviewPlace.SelectedIndex == 1;
+#endif
             window.editorSetting.EditorTheme = (ThemeComboBox.SelectedItem as EditorTheme)?.name ?? ThemeManager.DefaultTheme;
             window.editorSetting.EditorFontFile = SelectedFontFile(EditorFontPreset);
             window.editorSetting.EditorFontPreset = EditorFontPreset.SelectedIndex < BuiltinFontCount ? Math.Max(0, EditorFontPreset.SelectedIndex) : 0;

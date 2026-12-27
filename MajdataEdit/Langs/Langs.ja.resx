@@ -1405,4 +1405,14 @@ E <Fade*(False,8:1)><PVOVERLAY*(False)><COLOR*star=NULL><SIZE*star=NULL>,E
   <data name="ViewTopLeftMeter" xml:space="preserve"><value>現在の拍子</value></data>
   <data name="ViewTopLeftSubdivision" xml:space="preserve"><value>現在の分音</value></data>
   <data name="AutosaveFailed" xml:space="preserve"><value>自動保存ができません。譜面のフォルダーにも、プログラムのフォルダーにも書き込めません。こまめに保存してください。</value></data>
+  <data name="PreviewPlace" xml:space="preserve"><value>プレビューの位置</value></data>
+  <data name="PreviewPlaceInside" xml:space="preserve"><value>エディター内</value></data>
+  <data name="PreviewPlaceWindow" xml:space="preserve"><value>別ウィンドウ</value></data>
+  <data name="PopOutPreview" xml:space="preserve"><value>プレビューを別ウィンドウにする</value></data>
+  <data name="PopInPreview" xml:space="preserve"><value>プレビューをエディターに戻す</value></data>
+  <data name="PreviewStarting" xml:space="preserve"><value>プレビューを起動しています…</value></data>
+  <data name="PreviewRestarting" xml:space="preserve"><value>プレビューが予期せず終了しました。再起動しています…</value></data>
+  <data name="PreviewStopped" xml:space="preserve"><value>プレビューが繰り返し終了しました。譜面に影響はありません。</value></data>
+  <data name="PreviewRestart" xml:space="preserve"><value>プレビューを再起動</value></data>
+  <data name="PreviewFullScreen" xml:space="preserve"><value>プレビューを全画面で表示しています。</value></data>
 </root>

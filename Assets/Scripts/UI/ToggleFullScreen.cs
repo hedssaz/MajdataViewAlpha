@@ -25,6 +25,9 @@ public class ToggleFullScreen : MonoBehaviour
 
     public void ToggleFullscreen()
     {
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+        if (MacWindowBridge.AskForFullScreen()) return;
+#endif
         print("ToggleFullScreen");
         var resolutions = Screen.resolutions;
         if (Screen.fullScreen)

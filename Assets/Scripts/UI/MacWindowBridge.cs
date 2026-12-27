@@ -100,6 +100,17 @@ public sealed partial class MacWindowBridge : MonoBehaviour
         PublishFrame();
         using var process = Process.GetCurrentProcess();
         File.WriteAllText(Path.Combine(folder, "view-ready"), process.Id.ToString(CultureInfo.InvariantCulture));
+        if (File.Exists(Path.Combine(folder, PreviewLink.FullScreenFile))) StartCoroutine(VisitFullScreen());
+    }
+
+    // The preview has left Edit's window only to fill the screen, and goes back there afterwards.
+    private IEnumerator VisitFullScreen()
+    {
+        SendBool(Application(), Selector("activateIgnoringOtherApps:"), true);
+        if (!Screen.fullScreen) FindAnyObjectByType<ToggleFullScreen>().ToggleFullscreen();
+        while (!Screen.fullScreen) yield return null;
+        while (Screen.fullScreen) yield return null;
+        File.WriteAllText(Path.Combine(folder, PreviewLink.ReturnFile), "");
     }
 
     private void Update()

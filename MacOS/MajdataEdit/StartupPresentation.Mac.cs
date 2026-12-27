@@ -8,10 +8,11 @@ namespace MajdataEdit;
 
 // The entrance animation after a start from the pet. Both windows stay at their final places, invisible
 // but alive, while an overlay moves pictures of them. View does its part in MacStartupPresentation.cs.
+// With the preview in this window there is only the first half, which then ends in the final place.
 public partial class MainWindow
 {
     // Seconds. Whatever goes wrong, both windows are visible when these are over.
-    private const double LongestLoad = 10, LongestWaitForView = 5, LongestHold = 2, LongestHandover = 1, LongestEntrance = 6;
+    private const double LongestLoad = 10, LongestWaitForView = 5, LongestWaitForPreview = 1.5, LongestHold = 2, LongestHandover = 1, LongestEntrance = 6;
     private const double FadeTime = .1, Lead = .03;
 
     private readonly Point? startupPresentationOrigin = ReadStartupOrigin();
@@ -31,6 +32,7 @@ public partial class MainWindow
 
     private void PrepareStartupPresentation()
     {
+        PreparePreview();
         if (IsBatchWorker || startupPresentationOrigin == null) return;
         SourceInitialized += (_, _) =>
         {
@@ -127,7 +129,7 @@ public partial class MainWindow
         bool ViewLives() => AlphaSession.IsProcess(viewPid, viewStart);
         var viewIsHidden = Path.Combine(session.DirectoryPath, MacEntrance.HiddenFile);
         var picturePath = Path.Combine(session.DirectoryPath, MacEntrance.PictureFile);
-        if (!File.Exists(viewIsHidden) || Native!.WindowState == WindowState.FullScreen ||
+        if (!previewInside && !File.Exists(viewIsHidden) || Native!.WindowState == WindowState.FullScreen ||
             (Cocoa.SendInteger(hiddenEditor, "isOnActiveSpace") & 1) == 0) return ViewLives();
 
         TraceStartup("Entrance: begin");
@@ -135,9 +137,18 @@ public partial class MainWindow
         await NextFrame();
         await NextFrame();
         if (hiddenEditor == IntPtr.Zero) return true;
+        if (previewInside)
+        {
+            var until = MacEntrance.Now + LongestWaitForPreview;
+            while (hiddenEditor != IntPtr.Zero && preview?.IsLive != true && MacEntrance.Now < until && ViewLives()) await Task.Delay(10);
+            // The picture is on its way to the window server when the preview says so.
+            await NextFrame();
+            await NextFrame();
+            if (hiddenEditor == IntPtr.Zero) return true;
+        }
         var (editor, workArea) = EditorPlace();
         var picture = MacEntrance.Photograph(hiddenEditor, editor.X, editor.Y, editor.Width, editor.Height);
-        var centre = EntranceMotion.Centre(editor, workArea);
+        var centre = previewInside ? editor.Position : EntranceMotion.Centre(editor, workArea);
         var recoil = centre.X - editor.X;
         var area = editor.Union(editor.WithX(editor.X - editor.Height)).Union(new Rect(pet, new Size(1, 1)));
         entrance = new EntranceOverlay(Cocoa.SendInteger(hiddenEditor, "windowNumber"), area);
@@ -158,14 +169,14 @@ public partial class MainWindow
             editorCard.GrowFrom(pet - new Rect(centre, editor.Size).Center, EntranceMotion.StartScale, EntranceMotion.Smoothstep, begin, EntranceMotion.Arrival);
         });
         // In the rest between the two phases nobody sees the frames this costs.
-        MacEntrance.Request(session.DirectoryPath, MacEntrance.CaptureFile, MacEntrance.CaptureRequest(begin + EntranceMotion.Arrival));
+        if (!previewInside) MacEntrance.Request(session.DirectoryPath, MacEntrance.CaptureFile, MacEntrance.CaptureRequest(begin + EntranceMotion.Arrival));
         TraceStartup("Entrance: Edit from pet");
 
         // View applies its settings meanwhile. If that takes longer, the editor rests in the centre until then.
-        var arrived = begin + EntranceMotion.ArrivalPhase;
+        var arrived = begin + (previewInside ? EntranceMotion.Arrival : EntranceMotion.ArrivalPhase);
         MacWindowPicture? viewPicture = null;
         EntranceOverlay.Card? viewCard = null;
-        while (hiddenEditor != IntPtr.Zero && viewPicture == null && MacEntrance.Now < arrived + LongestHold && ViewLives())
+        while (!previewInside && hiddenEditor != IntPtr.Zero && viewPicture == null && MacEntrance.Now < arrived + LongestHold && ViewLives())
             if (File.Exists(picturePath)) viewPicture = await Task.Run(() => MacWindowPicture.Read(picturePath));
             else await Task.Delay(10);
         if (hiddenEditor == IntPtr.Zero) return true;
@@ -182,8 +193,8 @@ public partial class MainWindow
         }
 
         var release = Math.Max(arrived, MacEntrance.Now + Lead);
-        var settled = release + EntranceMotion.ReleasePhase;
-        EntranceOverlay.Apply(() =>
+        var settled = previewInside ? arrived : release + EntranceMotion.ReleasePhase;
+        if (!previewInside) EntranceOverlay.Apply(() =>
         {
             editorCard.Slide(recoil, recoil, EntranceMotion.Squeeze, EntranceMotion.Spring, release);
             if (viewCard == null) return;

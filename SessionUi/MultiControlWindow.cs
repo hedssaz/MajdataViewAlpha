@@ -70,6 +70,9 @@ public sealed class MultiControlWindow : Window
     private Row? active, dragged;
     private Point dragStart;
     private WindowLayout? dragLayout;
+#if MACOS
+    private readonly Button applyLayout;
+#endif
     private double scale = 1;
     private CancellationTokenSource? batchStop;
     public MultiControlWindow()
@@ -166,6 +169,9 @@ public sealed class MultiControlWindow : Window
         AddButton(layoutButtons, "网格排列", () => { Tile(false); return Task.CompletedTask; });
         AddButton(layoutButtons, "横向排列", () => { Tile(true); return Task.CompletedTask; });
         AddButton(layoutButtons, "应用布局", ApplyLayout, true);
+#if MACOS
+        applyLayout = (Button)layoutButtons.Children[^1];
+#endif
         AddButton(layoutButtons, "保存布局", SaveLayout);
         layout.Children.Add(layoutButtons); content.Children.Add(SessionTheme.Card(layout));
         content.Children.Add(recordCard);
@@ -235,6 +241,10 @@ public sealed class MultiControlWindow : Window
                 var reply = await GroupControl.Send(row.Target, new()); if (closed || busy) return;
                 ShowReply(row, reply);
             }));
+#if MACOS
+            // It moves the windows of the Views. The layout itself still arranges a recording.
+            applyLayout.Visibility = rows.Count > 0 && rows.Values.All(row => PreviewLink.IsEmbedded(row.Session)) ? Visibility.Collapsed : Visibility.Visible;
+#endif
             UpdateProgress();
             if (dragged == null) DrawLayout();
         }

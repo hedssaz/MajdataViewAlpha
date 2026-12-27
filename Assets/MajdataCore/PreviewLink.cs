@@ -16,8 +16,10 @@ namespace MajdataCore
     {
         // Edit and the window server may still use two or three pictures, and the GPU draws up to two more.
         public const int Slots = 6;
-        public const string Marker = "preview-embedded";
-        public enum Message { Hello = 1, Surface = 2, Finished = 3, Gone = 72 }
+        // Files in the session folder. Edit leaves the first two before it starts View: no window at all, or one that opens
+        // in full screen. View leaves the last one when the user is done with that.
+        public const string FullScreenFile = "preview-fullscreen", ReturnFile = "preview-return";
+        public enum Message { Hello = 1, Surface = 2, Finished = 3, FullScreen = 4, Gone = 72 }
         public enum Pointer { Move, Down, Up, Wheel }
 
         public struct Frame { public long Number, Surface; public int Slot, Width, Height; }
@@ -43,7 +45,20 @@ namespace MajdataCore
         }
 
         public static bool IsEmbedded(AlphaSession session) =>
-            session != null && !session.IsBackgroundWorker && File.Exists(Path.Combine(session.DirectoryPath, Marker));
+            session != null && !session.IsBackgroundWorker && File.Exists(Path.Combine(session.DirectoryPath, AlphaSession.EmbeddedMarker));
+
+        // Has to be done before View starts, because it looks for these first of all.
+        public static void Prepare(AlphaSession session, bool embedded, bool fullScreen = false)
+        {
+            void Mark(string name, bool set)
+            {
+                var path = Path.Combine(session.DirectoryPath, name);
+                if (set) File.WriteAllText(path, "1"); else File.Delete(path);
+            }
+            Mark(AlphaSession.EmbeddedMarker, embedded);
+            Mark(FullScreenFile, fullScreen);
+            Mark(ReturnFile, false);
+        }
 
         public void Dispose() { view.Dispose(); file.Dispose(); }
 
@@ -170,12 +185,17 @@ namespace MajdataCore
         }
 
         // Tells Edit to look for the newest picture. One that is behind has enough of these waiting.
-        public static void SendFinished(uint editor)
+        public static void SendFinished(uint editor) => SendPlain(editor, Message.Finished);
+
+        // Asks Edit to give View a window that fills the screen.
+        public static void SendFullScreen(uint editor) => SendPlain(editor, Message.FullScreen);
+
+        private static void SendPlain(uint editor, Message kind)
         {
             var message = Marshal.AllocHGlobal(HeaderSize);
             try
             {
-                Header(message, CopySend, HeaderSize, editor, 0, Message.Finished);
+                Header(message, CopySend, HeaderSize, editor, 0, kind);
                 mach_msg(message, SendMessage | SendTimeout, HeaderSize, 0, 0, 0, 0);
             }
             finally { Marshal.FreeHGlobal(message); }

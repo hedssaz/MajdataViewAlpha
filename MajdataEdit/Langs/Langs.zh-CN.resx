@@ -1427,4 +1427,14 @@ E <Fade*(False,8:1)><PVOVERLAY*(False)><COLOR*star=NULL><SIZE*star=NULL>,E
   <data name="ViewTopLeftMeter" xml:space="preserve"><value>当前拍号</value></data>
   <data name="ViewTopLeftSubdivision" xml:space="preserve"><value>当前分音</value></data>
   <data name="AutosaveFailed" xml:space="preserve"><value>自动保存目前无法工作：谱面文件夹和程序的数据文件夹都写不进去。请记得经常手动保存。</value></data>
+  <data name="PreviewPlace" xml:space="preserve"><value>预览位置</value></data>
+  <data name="PreviewPlaceInside" xml:space="preserve"><value>编辑器内</value></data>
+  <data name="PreviewPlaceWindow" xml:space="preserve"><value>独立窗口</value></data>
+  <data name="PopOutPreview" xml:space="preserve"><value>弹出预览</value></data>
+  <data name="PopInPreview" xml:space="preserve"><value>收回预览</value></data>
+  <data name="PreviewStarting" xml:space="preserve"><value>正在启动预览…</value></data>
+  <data name="PreviewRestarting" xml:space="preserve"><value>预览意外退出，正在重新启动…</value></data>
+  <data name="PreviewStopped" xml:space="preserve"><value>预览多次意外退出，谱面不受影响。</value></data>
+  <data name="PreviewRestart" xml:space="preserve"><value>重新启动预览</value></data>
+  <data name="PreviewFullScreen" xml:space="preserve"><value>预览正在全屏显示。</value></data>
 </root>

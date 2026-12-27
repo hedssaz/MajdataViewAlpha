@@ -15,11 +15,40 @@ public sealed partial class MacWindowBridge
     private static bool embedded;
     private static IntPtr embeddedWindow;
 
+    private delegate void Order(IntPtr window, IntPtr selector, long place, long other);
+    private delegate void Show(IntPtr window, IntPtr selector, IntPtr sender);
+    private static Order ignoreOrder;
+    private static Show ignoreShow;
+
+    // Unity draws at its full rate without a window on the screen, and the window server has nothing to do for it.
+    // Unity creates the window after this and wants to show it at once.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void KeepWindowAway()
+    {
+        if (!PreviewLink.IsEmbedded(AlphaSession.Current)) return;
+        var type = objc_getClass("PlayerWindow");
+        ignoreOrder = (window, _, _, _) => embeddedWindow = window;
+        ignoreShow = (window, _, _) => embeddedWindow = window;
+        var order = Selector("orderWindow:relativeTo:");
+        class_replaceMethod(type, order, Marshal.GetFunctionPointerForDelegate(ignoreOrder), method_getTypeEncoding(class_getInstanceMethod(type, order)));
+        foreach (var name in new[] { "makeKeyAndOrderFront:", "orderFront:" })
+        {
+            var show = Selector(name);
+            class_replaceMethod(type, show, Marshal.GetFunctionPointerForDelegate(ignoreShow), method_getTypeEncoding(class_getInstanceMethod(type, show)));
+        }
+    }
+
+    // False while View has a window of its own, whose full screen it can manage itself.
+    internal static bool AskForFullScreen()
+    {
+        if (embedded) EmbeddedPreview.AskForFullScreen();
+        return embedded;
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSplashScreen)]
     private static void StartEmbedded()
     {
         if (!PreviewLink.IsEmbedded(AlphaSession.Current)) return;
-        embeddedWindow = Window();
         embedded = true;
         var preview = new GameObject("Embedded preview");
         DontDestroyOnLoad(preview);
@@ -62,27 +91,20 @@ public sealed partial class MacWindowBridge
             number = PreviewLink.Now;
             own = PreviewLink.NewPort();
             FollowCommands();
-            StayHidden();
             AcceptPointer();
             SceneManager.sceneLoaded += (_, _) => HideWindowButtons();
             new Thread(PublishFinished) { IsBackground = true, Priority = System.Threading.ThreadPriority.Highest }.Start();
         }
 
-        // Full screen and the window sizes are up to Edit here.
+        // The size is up to Edit here. Full screen remains, see ToggleFullScreen.
         private static void HideWindowButtons()
         {
-            if (GameObject.Find("CanvasButtons")?.GetComponent<Canvas>() is { } buttons) buttons.enabled = false;
+            foreach (var button in FindObjectsByType<UnityEngine.UI.Button>(FindObjectsInactive.Exclude))
+                for (var call = 0; call < button.onClick.GetPersistentEventCount(); call++)
+                    if (button.onClick.GetPersistentMethodName(call) == nameof(ToggleFullScreen.DisplayDropdown)) button.gameObject.SetActive(false);
         }
 
-        // Unity draws at its full rate without a window on the screen, and the window server has nothing to do for it.
-        private static void StayHidden()
-        {
-            ignore = (_, _, _) => { };
-            foreach (var show in new[] { "makeKeyAndOrderFront:", "orderFront:" }) Answer(object_getClass(embeddedWindow), show, ignore);
-            SendObject(embeddedWindow, Selector("orderOut:"), IntPtr.Zero);
-        }
-        private delegate void Ignore(IntPtr target, IntPtr selector, IntPtr value);
-        private static Ignore ignore;
+        internal static void AskForFullScreen() { if (current.editor != 0) PreviewLink.SendFullScreen(current.editor); }
 
         // Unity takes clicks only for the active program and its key window, which here is always Edit, and asks AppKit
         // where the pointer is. With these answers the events in Dispatch work like real ones, and so does UnityEngine.Input.

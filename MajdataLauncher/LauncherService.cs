@@ -32,6 +32,9 @@ internal sealed partial class LauncherService
         if (editPath == null) throw new FileNotFoundException(L("MissingEdit"));
         if (viewPath == null) throw new FileNotFoundException(L("MissingView"));
         var session = MajdataCore.AlphaSession.Create();
+#if MACOS
+        MajdataCore.PreviewLink.Prepare(session, !PreviewHasOwnWindow());
+#endif
         using var view = session.StartProcess(viewPath, true, startupOrigin: startupOrigin);
         try { using var edit = session.StartProcess(editPath, false, startupOrigin: startupOrigin); }
         catch

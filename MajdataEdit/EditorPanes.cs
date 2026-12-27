@@ -77,7 +77,7 @@ public partial class MainWindow
         host.Children.Add(DecorationBgHost);
         host.Children.Add(editor);
 #if MACOS
-        PlaceEmbeddedPreview(host, editor);
+        PlacePreviewPane(host, editor);
 #endif
         Panel.SetZIndex(Cover, 10);
         Cover.Margin = new Thickness(0);

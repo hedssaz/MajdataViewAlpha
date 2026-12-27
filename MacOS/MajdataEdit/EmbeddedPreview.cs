@@ -17,22 +17,23 @@ public sealed class EmbeddedPreview : FrameworkElement
 {
     private const int Smallest = 100;
 
-    // For now a development switch; the menu entry will replace it.
-    internal static bool Enabled { get; } = Environment.GetEnvironmentVariable("MAJDATA_ONE_WINDOW") == "1";
-
     private readonly PreviewLink link;
     private readonly PreviewLayer layer = new();
     private readonly PreviewPictures pictures;
-    private bool live;
     private (Rect Area, Size Window) placed;
 
-    // Has to run before View starts, because View looks for the marker first of all.
+    // Whether there is a picture to show.
+    internal bool IsLive { get; private set; }
+    internal event Action<bool>? LiveChanged;
+    // The button in View's picture.
+    internal event Action? FullScreenAsked;
+
     internal EmbeddedPreview(AlphaSession session)
     {
-        File.WriteAllText(Path.Combine(session.DirectoryPath, PreviewLink.Marker), "1");
         link = new PreviewLink(session);
         pictures = new PreviewPictures(link, layer, sender => sender == AlphaSession.Read(session.Id).ViewPid,
-            value => Avalonia.Threading.Dispatcher.UIThread.Post(() => { live = value; InvalidateVisual(); }));
+            live => Avalonia.Threading.Dispatcher.UIThread.Post(() => { IsLive = live; InvalidateVisual(); LiveChanged?.Invoke(live); }),
+            () => Avalonia.Threading.Dispatcher.UIThread.Post(() => FullScreenAsked?.Invoke()));
         LayoutUpdated += (_, _) => Place();
     }
 
@@ -64,15 +65,8 @@ public sealed class EmbeddedPreview : FrameworkElement
     public override void Render(DrawingContext context)
     {
         var area = new Rect(Bounds.Size);
-        if (live)
-        {
-            context.Custom(new Hole(area, placed.Window.Height, layer));
-            return;
-        }
-        context.FillRectangle(Brushes.Black, area);
-        var text = new FormattedText("预览启动中…", System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            new Typeface(FontFamily.Default), 13, Brushes.Gray);
-        context.DrawText(text, new Point((area.Width - text.Width) / 2, (area.Height - text.Height) / 2));
+        if (IsLive) context.Custom(new Hole(area, placed.Window.Height, layer));
+        else context.FillRectangle(Brushes.Black, area);
     }
 
     private sealed class Hole(Rect bounds, double windowHeight, PreviewLayer layer) : ICustomDrawOperation
@@ -128,7 +122,7 @@ public sealed class EmbeddedPreview : FrameworkElement
     {
         var place = e.GetPosition(this);
         var picture = layer.Picture;
-        if (!live || picture.Width <= 0) return;
+        if (!IsLive || picture.Width <= 0) return;
         link.Send(new() { Kind = kind, Button = button,
             X = (float)((place.X - picture.X) / picture.Width), Y = (float)((place.Y - picture.Y) / picture.Height) });
     }
@@ -148,7 +142,7 @@ internal sealed class PreviewPictures
     private uint view;
     private bool live;
 
-    internal PreviewPictures(PreviewLink link, PreviewLayer layer, Func<int, bool> isView, Action<bool> changed)
+    internal PreviewPictures(PreviewLink link, PreviewLayer layer, Func<int, bool> isView, Action<bool> changed, Action fullScreen)
     {
         this.link = link;
         this.layer = layer;
@@ -162,6 +156,7 @@ internal sealed class PreviewPictures
                 using var pool = new Cocoa.Pool();
                 if (message.Kind == PreviewLink.Message.Finished) ShowNewest();
                 else if (message.Kind == PreviewLink.Message.Gone) Forget();
+                else if (message.Kind == PreviewLink.Message.FullScreen) fullScreen();
                 else if (!isView(message.Sender)) PreviewLink.Release(message.Port);
                 else if (message.Kind == PreviewLink.Message.Hello)
                 {

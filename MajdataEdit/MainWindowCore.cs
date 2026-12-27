@@ -4603,6 +4603,10 @@ public partial class MainWindow : Window
         // Nobody sees a hidden worker; its controller reports the failed command.
         if (WebControl.IsShuttingDown || IsBatchWorker)
             return;
+#if MACOS
+        // The preview itself says so.
+        if (previewMoving || previewInside && AlphaSession.Current?.GetProcess(true) == null) return;
+#endif
         MessageBox.Show(WebControl.LastError ?? GetLocalizedString("PortClear"));
     }
 
@@ -4995,6 +4999,10 @@ public partial class MainWindow : Window
                 request.recordFileName = pendingRecordOptions.FileName;
                 request.recordWidth = pendingRecordOptions.Width;
                 request.recordHeight = pendingRecordOptions.Height;
+#if MACOS
+                if (previewInside && pendingRecordOptions.Width == 0)
+                    (request.recordWidth, request.recordHeight) = (editorSetting!.ExportWidth, editorSetting.ExportHeight);
+#endif
                 request.revealOutput = pendingRecordOptions.RevealOutput;
                 if (multiRecording)
                 {

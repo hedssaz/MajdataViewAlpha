@@ -48,6 +48,9 @@ public sealed class SessionManagerWindow : Window
                 ports.Margin = new Thickness(0, 5, 0, 14); content.Children.Add(ports);
                 var line = new WrapPanel();
                 AddButton(line, "定位 Edit", () => Focus(s, false));
+#if MACOS
+                if (!PreviewLink.IsEmbedded(s))
+#endif
                 AddButton(line, "定位 View", () => Focus(s, true));
                 AddButton(line, "关闭组合…", () =>
                 {

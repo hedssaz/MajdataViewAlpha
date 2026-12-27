@@ -1371,4 +1371,14 @@ E <Fade*(False,8:1)><PVOVERLAY*(False)><COLOR*star=NULL><SIZE*star=NULL>,E
   <data name="ViewTopLeftMeter" xml:space="preserve"><value>Current meter</value></data>
   <data name="ViewTopLeftSubdivision" xml:space="preserve"><value>Current subdivision</value></data>
   <data name="AutosaveFailed" xml:space="preserve"><value>Auto-save does not work at the moment, neither in the chart folder nor in the program folder. Please save often.</value></data>
+  <data name="PreviewPlace" xml:space="preserve"><value>Preview position</value></data>
+  <data name="PreviewPlaceInside" xml:space="preserve"><value>In the editor</value></data>
+  <data name="PreviewPlaceWindow" xml:space="preserve"><value>Separate window</value></data>
+  <data name="PopOutPreview" xml:space="preserve"><value>Pop Out Preview</value></data>
+  <data name="PopInPreview" xml:space="preserve"><value>Bring Preview Back</value></data>
+  <data name="PreviewStarting" xml:space="preserve"><value>Starting the preview…</value></data>
+  <data name="PreviewRestarting" xml:space="preserve"><value>The preview quit unexpectedly. Starting it again…</value></data>
+  <data name="PreviewStopped" xml:space="preserve"><value>The preview keeps quitting. Your chart is not affected.</value></data>
+  <data name="PreviewRestart" xml:space="preserve"><value>Start Again</value></data>
+  <data name="PreviewFullScreen" xml:space="preserve"><value>The preview is in full screen.</value></data>
 </root>

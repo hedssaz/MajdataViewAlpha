@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using MajdataCore;
 using MajdataMac;
 
@@ -21,6 +22,18 @@ internal sealed partial class LauncherService
     }
     private static string EditCandidates() => AppBundles.EditName;
     private static string ViewCandidates() => AppBundles.ViewName;
+
+    // EditorSetting.PreviewInOwnWindow. View starts first and has to know.
+    private static bool PreviewHasOwnWindow()
+    {
+        try
+        {
+            using var settings = JsonDocument.Parse(File.ReadAllText(Path.Combine(AlphaSession.EditorDataRoot, "EditorSetting.json")));
+            return settings.RootElement.TryGetProperty("PreviewInOwnWindow", out var value) && value.ValueKind == JsonValueKind.True;
+        }
+        // Edit reports a file that it cannot read.
+        catch (Exception error) when (error is IOException or JsonException) { return false; }
+    }
 
     private static void CloseView(AlphaSession session) => File.WriteAllText(Path.Combine(session.DirectoryPath, "view-close"), "");
 }

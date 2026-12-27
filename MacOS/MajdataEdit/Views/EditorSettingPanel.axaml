@@ -82,6 +82,12 @@
             <ComboBoxItem Content="{lex:Loc Key=RenderModeSW}" />
         </ComboBox>
 
+        <Label Grid.Row="25" Grid.Column="0" Content="{lex:Loc Key=PreviewPlace}" />
+        <ComboBox x:Name="PreviewPlace" Grid.Row="25" Grid.Column="1">
+            <ComboBoxItem Content="{lex:Loc Key=PreviewPlaceInside}" />
+            <ComboBoxItem Content="{lex:Loc Key=PreviewPlaceWindow}" />
+        </ComboBox>
+
         <Border Grid.Row="2" Grid.ColumnSpan="2" Margin="0,4,0,6" Padding="0" CornerRadius="5" BorderThickness="0" Background="{DynamicResource PanelBackground}">
             <StackPanel>
                 <Grid Margin="0,0,0,6">

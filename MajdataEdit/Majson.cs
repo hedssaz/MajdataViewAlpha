@@ -421,6 +421,12 @@ public class EditorSetting
 #if MACOS
     // Command+Shift+Z is redo there.
     public string SendViewerKey = "Ctrl+Return";
+    // The preview is part of the editor's window otherwise. Its share of the width beside the text, without and
+    // with the tools; zero for automatic.
+    public bool PreviewInOwnWindow;
+    public float PreviewShare, PreviewShareWithTools;
+    // Of the last video; "current" is only the size of a pane there.
+    public int ExportWidth = 1080, ExportHeight = 1080;
 #else
     public string SendViewerKey = "Ctrl+Shift+z";
 #endif

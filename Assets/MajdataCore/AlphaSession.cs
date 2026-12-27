@@ -307,6 +307,8 @@ namespace MajdataCore
                 return true;
             });
         }
+        // Exists while View shows its picture in Edit's window, see PreviewLink.cs.
+        public const string EmbeddedMarker = "preview-embedded";
         public Process StartProcess(string executable, bool view, bool batchWorker = false, string playbackViewSession = null, string startupOrigin = null)
         {
             if (view)
@@ -317,6 +319,8 @@ namespace MajdataCore
             var info = new ProcessStartInfo(executable, "--alpha-session " + Id + (batchWorker ? " --batch-worker" : "")) {
                 WorkingDirectory = Path.GetDirectoryName(executable), UseShellExecute = false,
                 CreateNoWindow = true, WindowStyle = batchWorker || startupOrigin != null ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Normal };
+            // Unity would restore the full screen of the last run, in a window that is not to be seen.
+            if (view && File.Exists(Path.Combine(DirectoryPath, EmbeddedMarker))) info.Arguments += " -screen-fullscreen 0";
             if (batchWorker && !view && playbackViewSession != null)
                 info.EnvironmentVariables["MAJDATA_PLAYBACK_VIEW_SESSION"] = playbackViewSession;
             info.EnvironmentVariables.Remove("MAJDATA_STARTUP_ORIGIN");

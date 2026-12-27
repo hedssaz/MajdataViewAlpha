@@ -95,8 +95,8 @@
                 <MenuItem Header="{lex:Loc MapInfo}" Click="MenuItem_InfomationEdit_Click" />
                 <Separator />
                 <MenuItem Header="{lex:Loc FindAndReplace}" Click="MenuFind_Click" />
-                <Separator />
-                <MenuItem Header="{lex:Loc RemapViewer}" Click="Menu_ResetViewWindow" />
+                <Separator x:Name="Menu_RemapViewerSeparator" />
+                <MenuItem x:Name="Menu_RemapViewer" Header="{lex:Loc RemapViewer}" Click="Menu_ResetViewWindow" />
             </MenuItem>
             <MenuItem Header="{lex:Loc Setting}" Foreground="{DynamicResource ButtonForeground}">
                 <MenuItem x:Name="VolumnSetting" Header="{lex:Loc Volume}" Click="MenuItem_SoundSetting_Click"
@@ -105,6 +105,8 @@
                 <MenuItem Header="Edit 设置" Click="MenuItem_EditorSetting_Click" />
                 <MenuItem Header="View 设置" Click="MenuItem_ViewSetting_Click" />
                 <MenuItem Header="快捷键设置" Click="ShortcutSettings_Click" />
+                <Separator />
+                <MenuItem x:Name="Menu_PreviewPlace" Click="PreviewPlace_Click" />
             </MenuItem>
             <MenuItem x:Name="ToolsMenu" Header="{lex:Loc Tools}" Foreground="{DynamicResource ButtonForeground}">
                 <MenuItem Header="{lex:Loc BPMtap}" Click="BPMtap_MenuItem_Click" />

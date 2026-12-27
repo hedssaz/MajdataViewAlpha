@@ -195,6 +195,7 @@ public partial class MainWindow
         {
             using var view = AlphaSession.Current!.GetProcess(true);
 #if MACOS
+            if (previewInside || previewFullScreen) return MultiStatus(true, "预览在编辑器窗口内，位置不变");
             if (view == null || ViewApp.Read(AlphaSession.Current) is not { } window)
                 throw new InvalidOperationException("View 窗口尚未就绪。");
             ViewApp.SetFrame(AlphaSession.Current, new Rect(command.X, command.Y,

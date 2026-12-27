@@ -74,6 +74,9 @@ public partial class RecordVideoWindow : Window
             ResolutionBox.Items.Add(customResolution);
             ResolutionBox.SelectedIndex = 2;
         }
+#if MACOS
+        ChooseExportSize();
+#endif
         if (batchEntries == null)
         {
             var options = (StackPanel)SongDetailBox.Parent;
@@ -267,6 +270,9 @@ public partial class RecordVideoWindow : Window
             StatusText.Text = L("RecordInvalidResolution");
             return;
         }
+#if MACOS
+        RememberExportSize(width, height);
+#endif
         if (!IsRecordingLoadSafe(width, height, frameRate) &&
             MessageBox.Show(
                 L("RecordResolutionHighWarning", width, height, frameRate),

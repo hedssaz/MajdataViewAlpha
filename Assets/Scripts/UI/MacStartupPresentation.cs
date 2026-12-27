@@ -26,7 +26,7 @@ public sealed class MacStartupPresentation : MonoBehaviour
     private static void Hide()
     {
         var session = AlphaSession.Current;
-        if (session == null || session.IsBackgroundWorker || string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MAJDATA_STARTUP_ORIGIN"))) return;
+        if (session == null || session.IsBackgroundWorker || PreviewLink.IsEmbedded(session) || string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MAJDATA_STARTUP_ORIGIN"))) return;
         var type = objc_getClass("PlayerWindow");
         if (type == IntPtr.Zero) return;
         var selector = sel_registerName("orderWindow:relativeTo:");

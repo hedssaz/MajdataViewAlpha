@@ -19,6 +19,7 @@ public partial class MainWindow
     private Grid? toolSidebarLayout;
     private bool sidebarExpanded;
     private double sidebarRatio = 0.425;
+    private double editorMinimumWidth = 260;
     private ColumnDefinition? editorColumn;
     private readonly Dictionary<ContentElement, PaneSizeAnimation> paneAnimations = new();
 
@@ -42,7 +43,7 @@ public partial class MainWindow
         toolSidebarLayout = layout;
         chartFilesColumn = new ColumnDefinition { Width = new GridLength(0) };
         layout.ColumnDefinitions.Add(chartFilesColumn);
-        editorColumn = new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 260 };
+        editorColumn = new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = editorMinimumWidth };
         layout.ColumnDefinitions.Add(editorColumn);
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         toolSidebarColumn = new ColumnDefinition { Width = new GridLength(0) }; layout.ColumnDefinitions.Add(toolSidebarColumn);
@@ -96,8 +97,8 @@ public partial class MainWindow
         UpdatePaneToolbar();
         layout.SizeChanged += (_, _) =>
         {
-            toolSidebarColumn.MaxWidth = sidebarExpanded ? double.PositiveInfinity : Math.Max(280, layout.ActualWidth - 265);
-            chartFilesColumn.MaxWidth = Math.Max(140, layout.ActualWidth - 260 -
+            toolSidebarColumn.MaxWidth = sidebarExpanded ? double.PositiveInfinity : Math.Max(280, layout.ActualWidth - editorMinimumWidth - 5);
+            chartFilesColumn.MaxWidth = Math.Max(140, layout.ActualWidth - editorMinimumWidth -
                 (toolSidebar.Visibility == Visibility.Visible && !sidebarExpanded ? 285 : 0));
         };
         Closed += (_, _) =>
@@ -215,19 +216,19 @@ public partial class MainWindow
         toolSidebar.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         toolSidebarSplitter.Visibility = visible && !full ? Visibility.Visible : Visibility.Collapsed;
         ((FrameworkElement)editorSurface.Parent).Visibility = full ? Visibility.Collapsed : Visibility.Visible;
-        editorColumn.MinWidth = full ? 0 : 260;
+        editorColumn.MinWidth = full ? 0 : editorMinimumWidth;
         editorColumn.Width = full ? new GridLength(0) :
             new GridLength(visible ? 1 - sidebarRatio : 1, GridUnitType.Star);
         toolSidebarColumn.MinWidth = visible && !full ? 280 : 0;
         toolSidebarColumn.MaxWidth = full ? double.PositiveInfinity :
-            Math.Max(280, toolSidebarLayout.ActualWidth - 265);
+            Math.Max(280, toolSidebarLayout.ActualWidth - editorMinimumWidth - 5);
         toolSidebarColumn.Width = !visible ? new GridLength(0) :
             full ? new GridLength(1, GridUnitType.Star) :
             new GridLength(sidebarRatio, GridUnitType.Star);
         if (opening && animate && !full)
         {
             var available = toolSidebarLayout.ActualWidth - (chartFilesVisible ? chartFilesWidth : 0);
-            var targetWidth = Math.Clamp(available * sidebarRatio, 280, Math.Max(280, available - 260));
+            var targetWidth = Math.Clamp(available * sidebarRatio, 280, Math.Max(280, available - editorMinimumWidth));
             toolSidebarColumn.MinWidth = 0;
             AnimatePaneSize(toolSidebar, toolSidebarColumn, ColumnDefinition.WidthProperty,
                 currentWidth, targetWidth, () => toolSidebarColumn.MinWidth = 280);
