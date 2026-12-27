@@ -132,7 +132,7 @@ public partial class MainWindow
     {
         if (!isPlaying || saidPauseFirst == viewControlGeneration || editorSetting?.EnableVisualChartEditor != true) return;
         saidPauseFirst = viewControlGeneration;
-        PetStatusClient.Notify("waiting", "Pause to write notes");
+        PetStatusClient.Notify("hint", "Pause to write notes");
     }
 
     #endregion

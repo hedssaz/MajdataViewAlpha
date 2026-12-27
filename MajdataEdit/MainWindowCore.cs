@@ -2909,7 +2909,7 @@ public partial class MainWindow : Window
         // View shows a song of the list, not the open chart.
         if (chartQueueStop != null)
         {
-            PetStatusClient.Notify("waiting", "Stop the chart list to write notes");
+            PetStatusClient.Notify("hint", "Stop the chart list to write notes");
             return;
         }
         if (!HasLoadedChartDocument())

@@ -38,7 +38,7 @@ public partial class MainWindow
                     StatusBorder.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(s.ColorHex));
                     StatusBorder.BorderThickness = new Thickness(multipleEditors ? 2 : 0);
                     HandlePetControlRequest(new PetControlRequest { Action = request.Action,
-                        Message = request.Action.Equals("skin", StringComparison.OrdinalIgnoreCase)
+                        Message = request.Action.ToLowerInvariant() is "skin" or "hint"
                             ? request.Message : (multipleEditors ? "[" + s.Label + "] " : "") + request.Message,
                         Angle = request.Angle });
                 }));

@@ -222,6 +222,12 @@ public partial class MainWindow : Window
             SwitchPet(request.Message);
             return;
         }
+        // Says something and changes nothing else.
+        if (action == "hint")
+        {
+            Present(currentStatus, LocalizeStatusMessage(request.Message));
+            return;
+        }
         switch (action)
         {
             case "editing":
