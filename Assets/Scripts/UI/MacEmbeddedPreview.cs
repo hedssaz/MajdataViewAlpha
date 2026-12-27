@@ -31,6 +31,7 @@ public sealed partial class MacWindowBridge
     {
         // Widths and heights of the surfaces are multiples of this, so that dragging a divider rarely needs new ones.
         private const int Step = 256;
+        private const int FramesToResize = 2, FramesToWait = 6;
 
         private static EmbeddedPreview current;
         private static Commit commit, commitOriginal;
@@ -41,7 +42,7 @@ public sealed partial class MacWindowBridge
         private uint own, editor;
         private IntPtr device, finished;
         private long number;
-        private int buttons;
+        private int buttons, resizedAt = -FramesToWait;
 
         private struct Surface { public IntPtr Memory, Texture; public ulong Format; public int Width, Height; public long Id; }
         private delegate void Commit(IntPtr buffer, IntPtr selector);
@@ -163,7 +164,10 @@ public sealed partial class MacWindowBridge
                     capture = new RenderTexture(Screen.width, Screen.height, 0, RenderTextureFormat.BGRA32);
                     capture.Create();
                     captureTexture = capture.GetNativeTexturePtr();
+                    resizedAt = Time.frameCount;
                 }
+                // Unity's first pictures of another size are black.
+                if (Time.frameCount - resizedAt < FramesToResize) continue;
                 ScreenCapture.CaptureScreenshotIntoRenderTexture(capture);
                 captures.Enqueue(captureTexture);
                 GL.IssuePluginEvent(notify, 0);
@@ -267,6 +271,8 @@ public sealed partial class MacWindowBridge
         {
             var (width, height) = link.Wanted;
             if (width < 100 || height < 100 || width == Screen.width && height == Screen.height || AlphaInstanceBadge.Recording || Time.captureFramerate != 0) return;
+            // Leaves some frames in between that can be shown while a divider is being dragged.
+            if (Time.frameCount - resizedAt < FramesToWait) return;
             var scale = SendScale(window, Selector("backingScaleFactor"));
             var frame = SendRect(window, Selector("frame"));
             var content = SendRectForRect(window, Selector("frameRectForContentRect:"),

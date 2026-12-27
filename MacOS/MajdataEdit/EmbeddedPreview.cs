@@ -55,7 +55,7 @@ public sealed class EmbeddedPreview : FrameworkElement
         var next = (new Rect(this.TranslatePoint(default, top), Bounds.Size), top.ClientSize);
         if (next == placed) return;
         placed = next;
-        layer.Place(next.Item1);
+        InvalidateVisual();
         // Square, because View cuts off the ring in any other shape, and whole points, so that View's window can have this size.
         var side = (int)(Math.Floor(Math.Min(Bounds.Width, Bounds.Height)) * top.RenderScaling);
         if (side >= Smallest) link.Wanted = (side, side);
@@ -66,7 +66,7 @@ public sealed class EmbeddedPreview : FrameworkElement
         var area = new Rect(Bounds.Size);
         if (live)
         {
-            context.Custom(new Hole(area));
+            context.Custom(new Hole(area, placed.Window.Height, layer));
             return;
         }
         context.FillRectangle(Brushes.Black, area);
@@ -75,11 +75,11 @@ public sealed class EmbeddedPreview : FrameworkElement
         context.DrawText(text, new Point((area.Width - text.Width) / 2, (area.Height - text.Height) / 2));
     }
 
-    private sealed class Hole(Rect bounds) : ICustomDrawOperation
+    private sealed class Hole(Rect bounds, double windowHeight, PreviewLayer layer) : ICustomDrawOperation
     {
         public Rect Bounds => bounds;
         public bool HitTest(Point point) => bounds.Contains(point);
-        public bool Equals(ICustomDrawOperation? other) => other is Hole hole && hole.Bounds == bounds;
+        public bool Equals(ICustomDrawOperation? other) => ReferenceEquals(this, other);
         public void Dispose() { }
 
         public void Render(ImmediateDrawingContext context)
@@ -87,6 +87,10 @@ public sealed class EmbeddedPreview : FrameworkElement
             using var lease = context.TryGetFeature<ISkiaSharpApiLeaseFeature>()!.Lease();
             using var paint = new SKPaint { BlendMode = SKBlendMode.Clear };
             lease.SkCanvas.DrawRect(SKRect.Create((float)bounds.Width, (float)bounds.Height), paint);
+            // Now, so that the picture and the hole move in the same frame.
+            var matrix = lease.SkCanvas.TotalMatrix;
+            var place = new Rect(matrix.TransX / matrix.ScaleX, matrix.TransY / matrix.ScaleY, bounds.Width, bounds.Height);
+            layer.Place(place.WithY(windowHeight - place.Bottom));
         }
     }
 

@@ -6,60 +6,48 @@ namespace MajdataMac;
 // The layer behind Avalonia's drawing that shows the surfaces of View.
 internal sealed class PreviewLayer
 {
-    private readonly IntPtr host, stage, picture;
+    private readonly IntPtr host, picture;
     private readonly Lock gate = new();
-    private IntPtr view;
-    private Size area;
+    private Rect place;
     private PreviewLink.Frame shown;
 
     internal PreviewLayer()
     {
         using var pool = new Cocoa.Pool();
         host = Cocoa.Send(Cocoa.Class("NSView"), "new");
-        stage = Cocoa.Send(Cocoa.Class("CALayer"), "new");
+        var backdrop = Cocoa.Send(Cocoa.Class("CALayer"), "new");
         picture = Cocoa.Send(Cocoa.Class("CALayer"), "new");
         Cocoa.Send(host, "setWantsLayer:", true);
-        Cocoa.Send(stage, "setBackgroundColor:", Cocoa.Send(Cocoa.Send(Cocoa.Class("NSColor"), "blackColor"), "CGColor"));
-        Cocoa.Send(stage, "setMasksToBounds:", true);
+        // Wider than any window. While the hole moves, nothing else must show through.
+        const double all = 16384;
+        Cocoa.SetFrame(backdrop, 0, 0, all, all);
+        Cocoa.Send(backdrop, "setBackgroundColor:", Cocoa.Send(Cocoa.Send(Cocoa.Class("NSColor"), "blackColor"), "CGColor"));
         Cocoa.Send(picture, "setOpaque:", true);
-        Cocoa.Send(stage, "addSublayer:", picture);
-        Cocoa.Send(Cocoa.Send(host, "layer"), "addSublayer:", stage);
+        Cocoa.Send(Cocoa.Send(host, "layer"), "addSublayer:", backdrop);
+        Cocoa.Send(Cocoa.Send(host, "layer"), "addSublayer:", picture);
     }
 
-    // Attach, Detach and Place belong to the UI thread. The layer of Avalonia's view is the one it draws
-    // in, so this needs a view behind that one.
+    // Attach and Detach belong to the UI thread, and the rest may be called on any. The layer of Avalonia's view is
+    // the one it draws in, so this needs a view behind that one. It has no size, and does not clip its layers.
     internal void Attach(IntPtr avalonia)
     {
         const long below = -1;
-        view = avalonia;
-        PlaceView(Cocoa.Send(view, "superview"), Cocoa.Selector("addSubview:positioned:relativeTo:"), host, below, view);
+        PlaceView(Cocoa.Send(avalonia, "superview"), Cocoa.Selector("addSubview:positioned:relativeTo:"), host, below, avalonia);
     }
 
-    internal void Detach()
-    {
-        Cocoa.Send(host, "removeFromSuperview");
-        view = IntPtr.Zero;
-    }
+    internal void Detach() => Cocoa.Send(host, "removeFromSuperview");
 
-    // From the top left corner of the window's content.
+    // In points from the bottom left corner of the window's content.
     internal void Place(Rect value)
     {
-        if (view == IntPtr.Zero) return;
         lock (gate)
         {
-            area = value.Size;
-            Change(() =>
-            {
-                // Avalonia's view does not resize its neighbours.
-                var window = Cocoa.SendRect(view, "frame");
-                Cocoa.SetFrame(host, window.X, window.Y, window.Width, window.Height);
-                Cocoa.SetFrame(stage, value.X, window.Height - value.Bottom, value.Width, value.Height);
-                Fit();
-            });
+            if (place == value) return;
+            place = value;
+            Change(Fit);
         }
     }
 
-    // On any thread, as Clear.
     internal void Show(IntPtr surface, PreviewLink.Frame frame)
     {
         lock (gate)
@@ -92,17 +80,17 @@ internal sealed class PreviewLayer
         get
         {
             var frame = shown;
-            if (frame.Width == 0 || area.Width <= 0) return default;
-            var scale = Math.Min(area.Width / frame.Width, area.Height / frame.Height);
+            if (frame.Width == 0 || place.Width <= 0) return default;
+            var scale = Math.Min(place.Width / frame.Width, place.Height / frame.Height);
             var size = new Size(frame.Width * scale, frame.Height * scale);
-            return new Rect(new Point(Math.Floor((area.Width - size.Width) / 2), Math.Floor((area.Height - size.Height) / 2)), size);
+            return new Rect(new Point(Math.Floor((place.Width - size.Width) / 2), Math.Floor((place.Height - size.Height) / 2)), size);
         }
     }
 
     private void Fit()
     {
-        var place = Picture;
-        Cocoa.SetFrame(picture, place.X, area.Height - place.Bottom, place.Width, place.Height);
+        var inner = Picture;
+        Cocoa.SetFrame(picture, place.X + inner.X, place.Bottom - inner.Bottom, inner.Width, inner.Height);
     }
 
     private static void Change(Action action)
