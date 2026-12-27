@@ -440,6 +440,9 @@ public class EditorSetting
 #else
     public string OverwriteKey = "Insert";
 #endif
+    public string EditorZoomInKey = "Ctrl+OemPlus";
+    public string EditorZoomOutKey = "Ctrl+OemMinus";
+    public string EditorZoomResetKey = "Ctrl+0";
     public string EditorZoomWheel = "Ctrl+Wheel";
     public string WaveZoomWheel = "Ctrl+Wheel";
     public string MediaDeleteKey = "Delete";

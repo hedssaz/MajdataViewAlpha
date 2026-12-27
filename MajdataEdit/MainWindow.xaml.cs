@@ -785,12 +785,9 @@ public partial class MainWindow : Window
 
     private void FumenContent_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        var previousSize = FumenContent.FontSize;
         if (!fumenEditor.ZoomWithWheel(e.Delta, Keyboard.Modifiers, editorSetting.EditorZoomWheel)) return;
         e.Handled = true;
-        if (FumenContent.FontSize == previousSize) return;
-        editorSetting.FontSize = (float)FumenContent.FontSize;
-        SaveEditorSetting();
+        SaveEditorFontSize();
     }
 
     private async void MuriCheck_MenuItem_Click(object? sender, RoutedEventArgs e)
@@ -1549,6 +1546,12 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (ZoomWithKey(e))
+        {
+            e.Handled = true;
+            return;
+        }
+
         // Toggle overwrite mode when Insert is pressed without modifiers.
         if (ShortcutMatches(e, editorSetting?.OverwriteKey))
         {
@@ -1563,16 +1566,14 @@ public partial class MainWindow : Window
 
     private void WaveViewZoomIn_Click(object sender, RoutedEventArgs e)
     {
-        if (deltatime > 1)
-            deltatime -= 1;
+        deltatime = Math.Max(1, deltatime - 1);
         DrawWave();
         FumenContent.Focus();
     }
 
     private void WaveViewZoomOut_Click(object sender, RoutedEventArgs e)
     {
-        if (deltatime < 10)
-            deltatime += 1;
+        deltatime = Math.Min(10, deltatime + 1);
         DrawWave();
         FumenContent.Focus();
     }

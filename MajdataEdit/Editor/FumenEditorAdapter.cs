@@ -41,11 +41,31 @@ internal sealed class FumenEditorAdapter
         return true;
     }
 
+    internal const float SmallestFontSize = 8, LargestFontSize = 40;
+
+    // Keeps the caret's line where it is, or the first visible one when the caret is out of sight.
+    internal void SetFontSize(double size)
+    {
+        size = Math.Clamp(size, SmallestFontSize, LargestFontSize);
+        if (size == editor.FontSize) return;
+        var view = editor.TextArea.TextView;
+        var line = editor.TextArea.Caret.Line;
+        var place = view.GetVisualTopByDocumentLine(line) - view.ScrollOffset.Y;
+        if (place < 0 || place >= view.ActualHeight)
+        {
+            line = view.GetDocumentLineByVisualTop(view.ScrollOffset.Y).LineNumber;
+            place = view.GetVisualTopByDocumentLine(line) - view.ScrollOffset.Y;
+        }
+        editor.FontSize = size;
+        editor.UpdateLayout();
+        editor.ScrollToVerticalOffset(Math.Max(0, view.GetVisualTopByDocumentLine(line) - place));
+    }
+
     internal bool ZoomWithWheel(int delta, ModifierKeys modifiers, string gesture = "Ctrl+Wheel")
     {
         if (!MainWindow.WheelShortcutMatches(modifiers, gesture) || delta == 0)
             return false;
-        editor.FontSize = Math.Clamp(editor.FontSize + delta / 120d, 8d, 32d);
+        SetFontSize(editor.FontSize + delta / 120d);
         return true;
     }
 

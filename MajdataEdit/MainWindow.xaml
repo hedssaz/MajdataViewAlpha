@@ -138,6 +138,10 @@
                 <MenuItem Header="Edit 设置" Click="MenuItem_EditorSetting_Click" />
                 <MenuItem Header="View 设置" Click="MenuItem_ViewSetting_Click" />
                 <MenuItem Header="快捷键设置" Click="ShortcutSettings_Click" />
+                <Separator />
+                <MenuItem Header="{lex:Loc EditorZoomIn}" Click="EditorZoomIn_Click" />
+                <MenuItem Header="{lex:Loc EditorZoomOut}" Click="EditorZoomOut_Click" />
+                <MenuItem Header="{lex:Loc EditorZoomReset}" Click="EditorZoomReset_Click" />
             </MenuItem>
             <MenuItem Header="{lex:Loc Tools}" Foreground="{DynamicResource ButtonForeground}"
                       Template="{DynamicResource DarkMenuItem}" SubmenuOpened="ToolsMenu_Opened">

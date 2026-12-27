@@ -1235,7 +1235,7 @@ public partial class MainWindow : Window
             10 => LoadBundledEditorFont("Allerta-Regular.ttf", "Allerta", "Segoe UI"),
             _ => new System.Windows.Media.FontFamily("Cascadia Mono, JetBrains Mono, Cascadia Code, Consolas")
         };
-        FumenContent.FontSize = Math.Clamp(editorSetting.FontSize, 8f, 32f);
+        FumenContent.FontSize = Math.Clamp(editorSetting.FontSize, FumenEditorAdapter.SmallestFontSize, FumenEditorAdapter.LargestFontSize);
         if (!string.IsNullOrWhiteSpace(editorSetting.EditorFontFile))
             FumenContent.FontFamily = MajdataEdit.Editor.FontLibrary.Load(editorSetting.EditorFontFile).Family;
         FumenContent.FontFamily = WrappedLineSpacing.CreateFont(FumenContent.FontFamily);

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using MajdataEdit.Editor;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -137,7 +138,7 @@ public partial class EditorSettingPanel : Window
         OuterViewerCover.Text = window.editorSetting.OuterBackgroundCover.ToString();
         BackgroundFitMode.SelectedIndex = Math.Clamp(window.editorSetting.BackgroundFitMode, 0, 1);
         EditorFontPreset.SelectedIndex = Math.Clamp(window.editorSetting.EditorFontPreset, 0, EditorFontPreset.Items.Count - 1);
-        EditorFontSize.Text = window.editorSetting.FontSize.ToString("0.#", CultureInfo.InvariantCulture);
+        ShowFontSize();
         ViewDisplayFont.SelectedIndex = Math.Clamp(window.editorSetting.ViewDisplayFontPreset, 0,
             ViewDisplayFont.Items.Count - 1);
         LoadFontChoices(window.editorSetting.EditorFontFile, window.editorSetting.ViewDisplayFontFile);
@@ -290,13 +291,16 @@ public partial class EditorSettingPanel : Window
             NormalizeNumber(StarSpeed, ((MainWindow)Owner).editorSetting!.starSpeed, -1f, 1f);
     }
 
+    internal void ShowFontSize() =>
+        EditorFontSize.Text = ((MainWindow)Owner).editorSetting!.FontSize.ToString("0.#", CultureInfo.InvariantCulture);
+
     private void FontSizeTextBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
         var fallback = ((MainWindow)Owner).editorSetting!.FontSize;
         if (!float.TryParse(EditorFontSize.Text, NumberStyles.Float, CultureInfo.InvariantCulture,
                 out var value) && !float.TryParse(EditorFontSize.Text, out value))
             value = fallback;
-        EditorFontSize.Text = Math.Clamp(value, 8f, 32f)
+        EditorFontSize.Text = Math.Clamp(value, FumenEditorAdapter.SmallestFontSize, FumenEditorAdapter.LargestFontSize)
             .ToString("0.#", CultureInfo.InvariantCulture);
     }
 
@@ -360,7 +364,7 @@ public partial class EditorSettingPanel : Window
             window.editorSetting.EditorTheme = (ThemeComboBox.SelectedItem as EditorTheme)?.name ?? ThemeManager.DefaultTheme;
             window.editorSetting.EditorFontFile = SelectedFontFile(EditorFontPreset);
             window.editorSetting.EditorFontPreset = EditorFontPreset.SelectedIndex < BuiltinFontCount ? Math.Max(0, EditorFontPreset.SelectedIndex) : 0;
-            window.editorSetting.FontSize = Math.Clamp(editorFontSize, 8f, 32f);
+            window.editorSetting.FontSize = Math.Clamp(editorFontSize, FumenEditorAdapter.SmallestFontSize, FumenEditorAdapter.LargestFontSize);
             window.editorSetting.EditorBackgroundStyle = IndexToStyle(EditorBackgroundStyle.SelectedIndex);
             window.editorSetting.EditorLightTheme = false;
             window.editorSetting.ChartRefreshDelay = Math.Max(1, refreshDelay);

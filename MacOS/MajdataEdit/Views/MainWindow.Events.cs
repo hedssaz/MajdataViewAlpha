@@ -29,6 +29,7 @@ public partial class MainWindow
         ToolsMenu.SubmenuOpened += ToolsMenu_Opened;
         MediaTimelinePanel.CloseRequested += MediaTimelinePanel_CloseRequested;
         FumenContent.PreviewKeyDown += FumenContent_OnPreviewKeyDown;
+        AttachPinch();
         FumenContextMenu.Opened += FumenContextMenu_Opened;
         OffsetTextBox.MouseWheel += OffsetTextBox_MouseWheel;
         foreach (var label in new[] { ViewerTouchSpeedCaption, ViewerTouchSpeed, ViewerSpeedCaption, ViewerSpeed })

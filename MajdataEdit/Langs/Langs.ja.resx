@@ -695,6 +695,13 @@ Open Browser to download latest update of Majdata?</value>
   <data name="IntroBackground" xml:space="preserve"><value>冒頭ジャケット背景</value></data>
   <data name="EditorFont" xml:space="preserve"><value>エディターフォント</value></data>
   <data name="EditorFontSize" xml:space="preserve"><value>エディター文字サイズ</value></data>
+  <data name="FollowEffect" xml:space="preserve"><value>フォロー表示</value></data>
+  <data name="FollowEffectFill" xml:space="preserve"><value>ノーツを塗る</value></data>
+  <data name="FollowEffectCaret" xml:space="preserve"><value>カーソルのみ</value></data>
+  <data name="PlaybackFollow" xml:space="preserve"><value>再生フォロー</value></data>
+  <data name="EditorZoomIn" xml:space="preserve"><value>文字を大きく</value></data>
+  <data name="EditorZoomOut" xml:space="preserve"><value>文字を小さく</value></data>
+  <data name="EditorZoomReset" xml:space="preserve"><value>標準の文字サイズ</value></data>
   <data name="ViewDisplayFont" xml:space="preserve"><value>プレイヤーフォント</value></data>
   <data name="EnableVisualChartEditor" xml:space="preserve"><value>View のクリックでノートを作成</value></data>
   <data name="SongInfoCard" xml:space="preserve"><value>楽曲情報カード</value></data>
