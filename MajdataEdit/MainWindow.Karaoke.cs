@@ -28,6 +28,7 @@ public partial class MainWindow
             karaokeNotes = SimaiProcess.notelist;
             karaoke = new KaraokeTimeline(SimaiProcess.parsedText, karaokeNotes, SimaiProcess.waveTimingList);
         }
-        karaokeLayer.Show(karaoke, GetTimelinePosition());
+        // The audio stands on a sample just before the slot it was sent to.
+        karaokeLayer.Show(karaoke, GetTimelinePosition() + .002);
     }
 }
