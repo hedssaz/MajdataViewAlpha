@@ -74,8 +74,11 @@ internal sealed class EffectPanel : Window
         Content = page;
 
         // Everything between two presses or two fields is one step for undo.
+        rows.Focusable = true;
+        rows.FocusVisualStyle = null;
         rows.PreviewMouseLeftButtonDown += (_, _) => drag = new object();
         rows.GotKeyboardFocus += (_, _) => drag = new object();
+        page.IsVisibleChanged += (_, _) => { if (!page.IsVisible) editor.EndEffectPreview(); };
         page.PreviewKeyDown += (_, e) =>
         {
             if (e.Key != Key.Z || Keyboard.Modifiers != ModifierKeys.Control || search.IsKeyboardFocusWithin) return;
@@ -267,6 +270,7 @@ internal sealed class EffectPanel : Window
         command = shown;
         edited = position;
         SetVisible(true);
+        if (shown.IsCaption) loop.Visibility = Visibility.Collapsed;
         heading.Text = shown.Effect.Title.For(language);
         commandName.Text = shown.Effect.Name;
         ((FrameworkElement)heading.Parent).ToolTip = AlphaCommandHints.DescriptionOf(shown.Effect.Name);
@@ -300,6 +304,8 @@ internal sealed class EffectPanel : Window
     private void ShowRows()
     {
         showing = true;
+        // Keeps the keys, such as undo, in the panel while its controls are replaced.
+        if (rows.IsKeyboardFocusWithin) rows.Focus();
         rows.Children.Clear();
         if (!command.IsCaption) AddState();
         foreach (var parameter in command.Effect.Parameters)
@@ -346,7 +352,8 @@ internal sealed class EffectPanel : Window
     {
         if (live.IsChecked != true || editor.ReadEffectBeat() is not { } beat) return;
         var text = edited != null ? beat.Text : beat.Text.Insert(beat.Slot.Insert, "<" + command.Build() + ">");
-        if (!editor.PreviewEffect(text, beat.Time, command.Settled(beat.Bpm), loop.IsChecked == true))
+        if (!editor.PreviewEffect(text, beat.Time, command.Settled(beat.Bpm),
+                loop.IsChecked == true && !command.IsCaption, command.IsCaption))
             ShowStatus(Say("播放停下来以后才能预览", "Stop playing to see the preview", "再生を止めるとプレビューできます"));
     }
 

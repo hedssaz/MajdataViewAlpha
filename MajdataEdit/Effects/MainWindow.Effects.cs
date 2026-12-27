@@ -13,7 +13,7 @@ internal sealed record EffectBeat(string Text, int Start, int Caret, EffectSlot 
 
 public partial class MainWindow
 {
-    private sealed record EffectPicture(string Text, double Time, double Settled, bool Loop);
+    private sealed record EffectPicture(string Text, double Time, double Settled, bool Loop, bool Caption);
 
     // Notes further away are not on screen; leaving them out keeps the preview quick.
     private const double EffectNotesBefore = 10, EffectNotesAfter = 8;
@@ -78,7 +78,7 @@ public partial class MainWindow
     internal bool UndoText() => fumenEditor.Undo();
 
     /// <summary>Shows a changed copy of the chart at one beat. The newest picture wins, the document stays as it is.</summary>
-    internal bool PreviewEffect(string text, double time, double settled, bool loop)
+    internal bool PreviewEffect(string text, double time, double settled, bool loop, bool caption)
     {
         if (isPlaying || isLoading || stopPending || pausePending ||
             lastEditorState is not (EditorControlMethod.Stop or EditorControlMethod.Pause)) return false;
@@ -90,7 +90,7 @@ public partial class MainWindow
             // View holds a changed chart from now on, so playing has to load the real one.
             roomChartNeedsReload = true;
         }
-        effectPicture = new EffectPicture(text, time, settled, loop);
+        effectPicture = new EffectPicture(text, time, settled, loop, caption);
         if (effectWorker.IsCompleted)
             pendingNotePreviewSend = effectWorker = ShowEffectPictures(pendingNotePreviewSend);
         return true;
@@ -116,8 +116,10 @@ public partial class MainWindow
             {
                 var chart = BuildEffectChart(picture);
                 var time = (float)(picture.Loop ? LoopTime(picture) : picture.Time + picture.Settled);
-                // A stopped View has no background yet. Only a start loads it.
-                var requests = stopped ? new[] { EditorControlMethod.Start, EditorControlMethod.TimelinePreview }
+                // A stopped View has no background yet, only a start loads it. A paused one draws no captions,
+                // but one that is loaded and waits for its clock does.
+                var requests = picture.Caption ? new[] { EditorControlMethod.Start }
+                    : stopped ? new[] { EditorControlMethod.Start, EditorControlMethod.TimelinePreview }
                     : new[] { EditorControlMethod.TimelinePreview };
                 var request = CreateEffectRequest(time);
                 sent = await Task.Run(() => SendEffectChart(chart, request, requests));
@@ -173,7 +175,7 @@ public partial class MainWindow
         request.judgeLineStyle = editorSetting.JudgeLineStyle;
         request.showJudgeText = editorSetting.ShowJudgeText;
         request.comboStatusType = editorSetting.comboStatusType;
-        request.showSongDetail = request.showAllPerfect = false;
+        request.showSongDetail = request.showAllPerfect = request.showPausedJudgeAreas = false;
         return request;
     }
 
