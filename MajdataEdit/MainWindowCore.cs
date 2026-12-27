@@ -1051,12 +1051,22 @@ public partial class MainWindow : Window
         ShowTool(esp, "Edit 设置");
     }
 
+    // A value of the wrong type keeps its default and does not cost the others.
+    private static EditorSetting ParseEditorSetting(string json)
+    {
+        var setting = new EditorSetting();
+        foreach (var value in JObject.Parse(json).Properties())
+            try { JsonConvert.PopulateObject(new JObject(value).ToString(), setting); }
+            catch (JsonException) { }
+        return setting;
+    }
+
     private void ReadEditorSetting()
     {
         if (!File.Exists(editorSettingFilename)) CreateEditorSetting();
         var json = File.ReadAllText(editorSettingFilename);
         var storedSettings = JObject.Parse(json);
-        editorSetting = EditorSetting.Read(json);
+        editorSetting = ParseEditorSetting(json);
 #if MACOS
         ReplaceWindowsShortcuts(editorSetting);
 #endif
@@ -1145,7 +1155,7 @@ public partial class MainWindow : Window
     {
         var sharedPath = Path.Combine(MajdataCore.AlphaSession.DataFolder(AppContext.BaseDirectory), "EditorSetting.json");
         if (File.Exists(sharedPath))
-            CopyVolumeDefaults(EditorSetting.Read(File.ReadAllText(sharedPath)), editorSetting!);
+            CopyVolumeDefaults(ParseEditorSetting(File.ReadAllText(sharedPath)), editorSetting!);
         var json = JsonConvert.SerializeObject(editorSetting, Formatting.Indented);
         File.WriteAllText(editorSettingFilename, json);
         // New independent sessions inherit the latest editor preferences.
@@ -1167,7 +1177,7 @@ public partial class MainWindow : Window
     internal void ReadSharedVolume()
     {
         var path = Path.Combine(MajdataCore.AlphaSession.DataFolder(AppContext.BaseDirectory), "EditorSetting.json");
-        var volume = File.Exists(path) ? EditorSetting.Read(File.ReadAllText(path)) : editorSetting!;
+        var volume = File.Exists(path) ? ParseEditorSetting(File.ReadAllText(path)) : editorSetting!;
         Bass.BASS_ChannelSetAttribute(bgmStream, BASSAttribute.BASS_ATTRIB_VOL, volume.Default_BGM_Level);
         Bass.BASS_ChannelSetAttribute(trackStartStream, BASSAttribute.BASS_ATTRIB_VOL, volume.Default_BGM_Level);
         Bass.BASS_ChannelSetAttribute(allperfectStream, BASSAttribute.BASS_ATTRIB_VOL, volume.Default_BGM_Level);
