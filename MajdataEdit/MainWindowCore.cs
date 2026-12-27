@@ -731,7 +731,8 @@ public partial class MainWindow : Window
             LevelSelector.IsEnabled = true;
             LevelSelector.ToolTip = "切换难度时可选择保存、放弃或取消";
             TheWindow.Title = GetWindowsTitleString(GetLocalizedString("Unsaved") + SimaiProcess.title!);
-            AutoSaveManager.Of().SetFileChanged();
+            // A chart is autosaved when the editor leaves it, so its return adds nothing new.
+            if (!switchingChartDocument) AutoSaveManager.Of().SetFileChanged();
         }
         if (!switchingChartDocument && activeChartDocument != null)
         {
@@ -3651,6 +3652,7 @@ public partial class MainWindow : Window
             }
             finally { Op_Button.IsEnabled = true; }
         }
+        if (selectedDifficulty < 0) return;
         if (playMethod is not (PlayMethod.Record60 or PlayMethod.Record120) && !RestoreAudioOutput()) return;
         if (Op_Button.IsEnabled == false) return;
         var preparationGeneration = viewControlGeneration;

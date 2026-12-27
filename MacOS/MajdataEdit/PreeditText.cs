@@ -32,7 +32,19 @@ internal sealed class PreeditText : VisualLineElementGenerator
         area.DocumentChanged += (_, _) => { settled = area.Document; Show(""); client.CaretMoved(); };
     }
 
-    internal static void Attach(TextArea area) => area.TextView.ElementGenerators.Add(new PreeditText(area));
+    internal static void Attach(TextEditor editor)
+    {
+        var area = editor.TextArea;
+        var preedit = new PreeditText(area);
+        area.TextView.ElementGenerators.Add(preedit);
+        // Avalonia asks for the client only when the focus moves, and the area can have it while no chart is open.
+        editor.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != TextEditor.IsReadOnlyProperty) return;
+            preedit.Show("");
+            area.RaiseEvent(new TextInputMethodClientRequeryRequestedEventArgs { RoutedEvent = InputMethod.TextInputMethodClientRequeryRequestedEvent });
+        };
+    }
 
     private void Show(string value)
     {

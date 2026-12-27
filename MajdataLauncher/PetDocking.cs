@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
@@ -60,13 +59,12 @@ public partial class MainWindow
     private async void StartDockListener()
     {
         Closed += (_, _) => dockStop.Cancel();
+        var listener = new PipeListener(PetDock.Pipe(Environment.ProcessId));
         while (!dockStop.IsCancellationRequested)
         {
             try
             {
-                using var pipe = new NamedPipeServerStream(PetDock.Pipe(Environment.ProcessId), PipeDirection.InOut, 1,
-                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-                await pipe.WaitForConnectionAsync(dockStop.Token);
+                using var pipe = await listener.Accept(dockStop.Token);
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(dockStop.Token); timeout.CancelAfter(TimeSpan.FromSeconds(5));
                 var request = await RoomWire.Read<PetDockRequest>(pipe, timeout.Token);
                 using var self = Process.GetCurrentProcess();

@@ -12,9 +12,13 @@ public class LocalAutoSaveContext : IAutoSaveContext
 {
     public string GetSavePath()
     {
-        var maidataDir = MainWindow.maidataDir;
+        return GetSavePath(MainWindow.maidataDir);
+    }
+
+    internal static string GetSavePath(string maidataDir)
+    {
         if (maidataDir.Length == 0) throw new LocalDirNotOpenYetException();
 
-        return MainWindow.maidataDir + "/.autosave" + (MajdataCore.AlphaSession.Current == null ? "" : "/" + MajdataCore.AlphaSession.Current.Id);
+        return maidataDir + "/.autosave" + (MajdataCore.AlphaSession.Current == null ? "" : "/" + MajdataCore.AlphaSession.Current.Id);
     }
 }

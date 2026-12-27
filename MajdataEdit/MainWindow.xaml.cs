@@ -230,7 +230,7 @@ public partial class MainWindow : Window
 
         #region Abnormal termination handling
 
-        AutoSaveManager.Of().CaptureText = () => Dispatcher.Invoke(CaptureRoomText);
+        AutoSaveManager.Of().CaptureChart = () => Dispatcher.Invoke(() => (maidataDir, CaptureRoomText()));
         TraceStartup("timers wired");
 #if MACOS
         if (ChartArgument is { } requestedChart)

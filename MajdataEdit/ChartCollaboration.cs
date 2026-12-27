@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.IO.Pipes;
 using System.Threading;
 using System.Windows;
 using MajdataCollaboration;
@@ -184,13 +183,12 @@ public partial class MainWindow
     }
     private async void StartRoomHandoff()
     {
+        var listener = new PipeListener(RoomHandoff.PipeName(Environment.ProcessId));
         while (!roomHandoffStop.IsCancellationRequested)
         {
             try
             {
-                using var pipe = new NamedPipeServerStream(RoomHandoff.PipeName(Environment.ProcessId), PipeDirection.InOut, 1,
-                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-                await pipe.WaitForConnectionAsync(roomHandoffStop.Token);
+                using var pipe = await listener.Accept(roomHandoffStop.Token);
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(roomHandoffStop.Token);
                 timeout.CancelAfter(TimeSpan.FromMinutes(30));
                 var request = await RoomWire.Read<JoinRoomRequest>(pipe, timeout.Token);

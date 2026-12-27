@@ -21,9 +21,9 @@ public class GlobalAutoSave : IAutoSave
     }
 
 
-    public bool DoAutoSave(string text)
+    public bool DoAutoSave(string folder, string text)
     {
-        var newSaveFilePath = indexManager.GetNewAutoSaveFileName();
+        var newSaveFilePath = indexManager.GetNewAutoSaveFileName(folder);
 
         System.IO.File.WriteAllText(newSaveFilePath, text);
 

@@ -338,6 +338,8 @@ public partial class RecordVideoWindow : Window
                 StatusText.Text = L("RecordRenderingAudio", prefix);
                 await System.Windows.Threading.Dispatcher.Yield(
                     System.Windows.Threading.DispatcherPriority.Background);
+                var previousRecording = -1L;
+                WebControl.ViewSession?.ReadViewRecording(out previousRecording);
                 main.StartRecordRun(run);
                 StatusText.Text = L("RecordPreparing", prefix);
                 var outputPath = Path.Combine(chartDirectory, "outputs", run.FileName);
@@ -348,8 +350,15 @@ public partial class RecordVideoWindow : Window
                 main.FinishRecordRun();
                 if (!ok)
                 {
+                    var cancelled = cancelSource.IsCancellationRequested;
                     RequestViewStop();
-                    StatusText.Text = cancelSource.IsCancellationRequested
+                    if (cancelled)
+                    {
+                        await DiscardOutput(outputPath, previousRecording);
+                        // The stop that ended the recording left View saying that it is complete. This one clears it.
+                        main.CancelRecordRun();
+                    }
+                    StatusText.Text = cancelled
                         ? L("RecordCancelled")
                         : L("RecordTimeout", run.FileName);
                     return;
@@ -412,9 +421,9 @@ public partial class RecordVideoWindow : Window
 
         while (DateTime.Now - startedAt < timeout)
         {
-            if (token.IsCancellationRequested)
-                return false;
-            await Task.Delay(1000);
+            // View also finishes a stopped recording and writes the receipt.
+            try { await Task.Delay(1000, token); }
+            catch (OperationCanceledException) { return false; }
 
             var info = new FileInfo(path);
             progress?.Invoke(DateTime.Now - startedAt, info.Exists ? info.Length : -1);
@@ -429,6 +438,26 @@ public partial class RecordVideoWindow : Window
         }
 
         return false;
+    }
+
+    /// <summary>Waits until View has closed a cancelled recording, then removes the partial file.</summary>
+    private static async Task DiscardOutput(string path, long previousRecording)
+    {
+        for (var waited = 0; waited < 20000; waited += 250)
+        {
+            await Task.Delay(250);
+            var generation = -1L;
+            var recording = WebControl.ViewSession?.ReadViewRecording(out generation) == true;
+            // The state can be half a second old and still be from before this recording.
+            if (recording || generation <= previousRecording && waited < 2000) continue;
+            try
+            {
+                File.Delete(path + ".done");
+                File.Delete(path);
+                return;
+            }
+            catch (IOException) { }
+        }
     }
 
     private void CancelButton_Click(object sender, RoutedEventArgs e)

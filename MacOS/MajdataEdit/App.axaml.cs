@@ -57,6 +57,9 @@ public partial class App : Application
             desktop.MainWindow = window.EnsureNative();
             // The menu exists once the window is shown, and the window reads the language setting.
             window.Loaded += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(MajdataMac.AppMenu.Prepare, Avalonia.Threading.DispatcherPriority.Background);
+            // A click activates one window, the Dock and Command+Tab the whole app.
+            window.Activated += (_, _) => window.BringViewAlong();
+            if (this.TryGetFeature<IActivatableLifetime>() is { } lifetime) lifetime.Activated += (_, _) => window.BringViewAlong();
             // Command+Q and Dock > Quit ask the same questions as the close button. The window
             // closes itself later when it still has to leave a room or finish an export.
             desktop.ShutdownRequested += (_, e) =>

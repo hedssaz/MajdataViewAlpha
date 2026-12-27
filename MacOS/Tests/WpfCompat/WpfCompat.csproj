@@ -20,9 +20,11 @@
         <PackageReference Include="SkiaSharp" Version="3.119.4" />
         <PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="3.119.4" />
         <PackageReference Include="SIPSorcery" Version="10.0.17" />
+        <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
         <Compile Include="../../Compat/Wpf/*.cs" Link="Compat/%(Filename)%(Extension)" />
         <Compile Include="../../MajdataEdit/PreeditText.cs" Link="Editor/PreeditText.cs" />
         <Compile Include="$(RepoRoot)SessionUi/MultiControlWindow.cs;$(RepoRoot)SessionUi/SessionTheme.cs" LinkBase="Sessions" />
+        <Compile Include="$(RepoRoot)MajdataEdit/AutoSaveModule/*.cs" LinkBase="AutoSaveModule" Exclude="$(RepoRoot)MajdataEdit/AutoSaveModule/._*;$(RepoRoot)MajdataEdit/AutoSaveModule/SafeTerminationDetector.cs" />
         <Compile Include="$(RepoRoot)Collaboration/*.cs" LinkBase="Collaboration" Exclude="$(RepoRoot)Collaboration/._*" />
         <Compile Include="$(RepoRoot)Assets/MajdataCore/AlphaSession.cs" Link="Sessions/AlphaSession.cs" />
         <AvaloniaXaml Include="../../MajdataEdit/Themes/SessionControls.axaml" Link="Themes/SessionControls.axaml" />

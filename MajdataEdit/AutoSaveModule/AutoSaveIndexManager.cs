@@ -56,15 +56,18 @@ internal class AutoSaveIndexManager : IAutoSaveIndexManager
         return maxAutoSaveCount;
     }
 
-    public string GetNewAutoSaveFileName()
+    public string GetNewAutoSaveFileName(string chartFolder)
     {
-        var path = curPath + "/autosave." + GetCurrentTimeString() + ".txt";
+        var name = curPath + "/autosave." + GetCurrentTimeString();
+        var path = name + ".txt";
+        // Several charts can be saved within one second.
+        for (var number = 2; File.Exists(path); number++) path = name + "-" + number + ".txt";
 
         var fileInfo = new AutoSaveIndex.FileInfo
         {
             FileName = path,
             SavedTime = DateTimeOffset.Now.AddHours(8).ToUnixTimeSeconds(),
-            RawPath = MainWindow.maidataDir
+            RawPath = chartFolder
         };
         index!.FilesInfo.Add(fileInfo);
 

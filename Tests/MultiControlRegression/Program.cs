@@ -60,7 +60,41 @@ foreach (var command in new GroupCommand[] {
 }
 GroupControl.Validate(new GroupCommand { Action = "seek", Seconds = -5 });
 GroupControl.Validate(new GroupCommand { Action = "prepare-play", Seconds = -2.5 });
-Console.WriteLine($"PASS: {assertions} assertions; preparation barrier, rollback, cancellation, shared start, distinct outputs, input bounds.");
+// Every request gets its answer, also while the previous connection is being closed.
+foreach (bool oneAtATime in new[] { false, true })
+foreach (int clients in new[] { 1, 2, 4 })
+{
+    int pid = clients + (oneAtATime ? 10 : 0) - Environment.ProcessId;
+    using var stop = new CancellationTokenSource();
+    var listener = new PipeListener(GroupControl.PipeName(pid));
+    async Task Answer(Stream pipe)
+    {
+        using (pipe) await RoomWire.Write(pipe, new GroupReply(true, (await RoomWire.Read<GroupCommand>(pipe, stop.Token)).FileName), stop.Token);
+    }
+    var server = Task.Run(async () =>
+    {
+        while (true)
+        {
+            var answered = Answer(await listener.Accept(stop.Token));
+            if (oneAtATime) await answered;
+        }
+    });
+    int lost = 0;
+    await Task.WhenAll(Enumerable.Range(0, clients).Select(client => Task.Run(async () =>
+    {
+        for (int i = 0; i < 1200 / clients; i++)
+        {
+            var reply = await GroupControl.Send(new GroupTarget("", pid, 0), new() { FileName = client + "." + i });
+            if (!reply.Ok || reply.Message != client + "." + i) Interlocked.Increment(ref lost);
+        }
+    })));
+    Check(lost == 0, $"{lost} of 1200 requests lost with {clients} clients, one at a time: {oneAtATime}");
+    stop.Cancel();
+    bool stopped = false;
+    try { await server.WaitAsync(TimeSpan.FromSeconds(5)); } catch (OperationCanceledException) { stopped = true; }
+    Check(stopped, "Listener must stop on request");
+}
+Console.WriteLine($"PASS: {assertions} assertions; preparation barrier, rollback, cancellation, shared start, distinct outputs, input bounds, control channel.");
 if (args.Length == 2 && args[0] == "--ffmpeg")
 {
     var ffmpeg = Path.GetFullPath(args[1]);

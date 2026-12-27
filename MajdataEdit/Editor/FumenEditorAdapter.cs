@@ -26,7 +26,7 @@ internal sealed class FumenEditorAdapter
                 MoveCaretBelowDocument(e.GetPosition(editor.TextArea.TextView).Y);
         }), true);
 #if MACOS
-        PreeditText.Attach(editor.TextArea);
+        PreeditText.Attach(editor);
         EditorKeys.Attach(editor.TextArea);
 #endif
     }

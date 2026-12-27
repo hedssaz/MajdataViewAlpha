@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using ICSharpCode.AvalonEdit.Document;
+using MajdataEdit.AutoSaveModule;
 
 namespace MajdataEdit;
 
@@ -59,6 +61,14 @@ public partial class MainWindow
         document.Scroll = FumenContent.VerticalOffset;
         document.Time = GetTimelinePosition();
         UpdateChartDocumentCaption(document);
+    }
+
+    // The autosave timer only sees the chart in front.
+    private void AutoSaveOpenChart()
+    {
+        if (activeChartDocument == null) return;
+        try { AutoSaveManager.Of().SaveChanges(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Debug.WriteLine(error); }
     }
 
     private void UpdateChartDocumentCaption(ChartDocument document)
@@ -135,6 +145,8 @@ public partial class MainWindow
             CaptureChartDocument();
             SaveSetting();
             if (restoreFile != null && !restoreFile()) return;
+            // Not earlier: a new autosave can push out the one that is being restored.
+            AutoSaveOpenChart();
             if (!installingRoomSong)
             {
                 guestChartPendingSave = document?.GuestPendingSave ?? false;

@@ -14,7 +14,8 @@ internal interface IAutoSave
     /// <summary>
     ///     Performs an autosave.
     /// </summary>
+    /// <param name="folder">The chart's folder.</param>
     /// <param name="text">The maidata text to store.</param>
     /// <returns>Whether the save succeeded.</returns>
-    bool DoAutoSave(string text);
+    bool DoAutoSave(string folder, string text);
 }

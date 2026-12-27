@@ -12,7 +12,6 @@ namespace MajdataEdit.AutoSaveModule;
 public class LocalAutoSave : IAutoSave
 {
     private readonly IAutoSaveIndexManager indexManager = new AutoSaveIndexManager();
-    private readonly IAutoSaveContext saveContext = new LocalAutoSaveContext();
 
     public LocalAutoSave()
     {
@@ -20,12 +19,12 @@ public class LocalAutoSave : IAutoSave
     }
 
 
-    public bool DoAutoSave(string text)
+    public bool DoAutoSave(string folder, string text)
     {
-        // Before local autosave, always try to update the current directory to the open folder.
-        indexManager.ChangePath(saveContext.GetSavePath());
+        // Before local autosave, always update the current directory to the chart's folder.
+        indexManager.ChangePath(LocalAutoSaveContext.GetSavePath(folder));
 
-        var newSaveFilePath = indexManager.GetNewAutoSaveFileName();
+        var newSaveFilePath = indexManager.GetNewAutoSaveFileName(folder);
 
         System.IO.File.WriteAllText(newSaveFilePath, text);
 

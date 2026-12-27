@@ -31,9 +31,11 @@ public sealed class AutoSaveManager
     private bool isFileChanged;
 
     /// <summary>
-    ///     Returns the maidata text as it is in the editor now. Called on the timer thread.
+    ///     Returns the folder and the maidata text of the chart in the editor. Also called on the timer thread.
     /// </summary>
-    internal Func<string> CaptureText = SimaiProcess.ExportText;
+    internal Func<(string Folder, string Text)> CaptureChart = () => (MainWindow.maidataDir, SimaiProcess.ExportText());
+
+    private readonly object saveLock = new();
 
     /// <summary>
     ///     Constructor.
@@ -82,6 +84,14 @@ public sealed class AutoSaveManager
     /// <param name="e"></param>
     private void autoSaveTimer_Elapsed(object? sender, ElapsedEventArgs e)
     {
+        SaveChanges();
+    }
+
+    /// <summary>
+    ///     Saves now if anything changed, for example before the editor turns to another chart.
+    /// </summary>
+    internal void SaveChanges()
+    {
         // Skip autosave if the file has not changed.
         if (!isFileChanged) return;
 
@@ -90,8 +100,9 @@ public sealed class AutoSaveManager
         try
         {
             // Perform autosave.
-            var text = CaptureText();
-            foreach (var saver in autoSavers) saver.DoAutoSave(text);
+            var (folder, text) = CaptureChart();
+            lock (saveLock)
+                foreach (var saver in autoSavers) saver.DoAutoSave(folder, text);
         }
         catch
         {

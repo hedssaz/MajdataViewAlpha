@@ -65,7 +65,7 @@ internal static class Program
         AppBuilder.Configure<TestApp>().UseSkia().UseHarfBuzz().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
             .SetupWithLifetime(lifetime);
         foreach (var test in new Action[] { Mouse, Order, Capture, Toggle, Visible, KeyRoutes, Shortcuts, Animations, KeyFrames, Resources, Localisation,
-                     HostedPages, NativeWindows, FailingHandlers, Dispatching, HiddenElements, Properties, Images, Fonts, Editor, EditorClicks, DocumentSwitch, WindowGroups, Screen })
+                     HostedPages, NativeWindows, FailingHandlers, Dispatching, HiddenElements, Properties, Images, Fonts, Editor, EditorClicks, InputMethod, DocumentSwitch, Autosave, WindowGroups, Screen })
         {
             Console.WriteLine("-- " + test.Method.Name);
             test();
@@ -585,10 +585,59 @@ internal static class Program
         window.Close();
     }
 
+    private static void InputMethod()
+    {
+        var editor = new TextEditor { FontSize = 13, IsReadOnly = true };
+        MajdataEdit.Editor.PreeditText.Attach(editor);
+        var window = Host(editor, 400, 120);
+        var asked = ""; Avalonia.Input.TextInput.TextInputMethodClient? client = null;
+        // Avalonia listens in the same place and then asks the focused element for its client.
+        Avalonia.Input.InputMethod.AddTextInputMethodClientRequeryRequestedHandler(window, (_, _) =>
+        {
+            var request = new Avalonia.Input.TextInput.TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+            editor.TextArea.RaiseEvent(request);
+            client = request.Client;
+            asked += client != null ? "+" : "-";
+        });
+        editor.TextArea.Focus(); editor.IsReadOnly = false;
+        Check("a chart opened in the focused editor accepts an input method", asked, "+");
+        double Width() { Pump(); return editor.TextArea.TextView.VisualLines[0].TextLines[0].WidthIncludingTrailingWhitespace; }
+        editor.Text = "1,"; editor.CaretOffset = 2; var plain = Width();
+        client!.SetPreeditText("ni hao"); Check("the composed text is shown", (Width() > plain, editor.Text), (true, "1,"));
+        editor.IsReadOnly = true; Check("and leaves with the chart", (asked, Width()), ("+-", plain));
+        editor.IsReadOnly = false; client.SetPreeditText("ni"); client.SetPreeditText(null);
+        Check("cancelling leaves nothing behind", (asked, Width(), editor.CaretOffset, editor.Text), ("+-+", plain, 2, "1,"));
+        window.Close();
+    }
+
+    private static void Autosave()
+    {
+        var folder = Directory.CreateTempSubdirectory("wpfcompat").FullName; var before = Environment.CurrentDirectory;
+        Environment.CurrentDirectory = Directory.CreateDirectory(Path.Combine(folder, "data")).FullName;
+        try
+        {
+            var manager = MajdataEdit.AutoSaveModule.AutoSaveManager.Of(); var recoverer = new MajdataEdit.AutoSaveModule.AutoSaveRecoverer();
+            void Leave(string chart, string text, bool changed)
+            {
+                MajdataEdit.MainWindow.maidataDir = Directory.CreateDirectory(Path.Combine(folder, chart)).FullName;
+                MajdataEdit.SimaiProcess.Text = text;
+                if (changed) manager.SetFileChanged();
+                manager.SaveChanges();
+            }
+            string Saved() => string.Join(" ", recoverer.GetGlobalAutoSaves().Select(file => Path.GetFileName(file.RawPath) + "=" + File.ReadAllText(file.FileName!)).Order());
+            // All within the second that the file names contain.
+            Leave("first", "a", true); Leave("second", "b", true); Leave("first", "c", true);
+            Check("every chart left with changes is saved under its own folder", Saved(), "first=a first=c second=b");
+            Leave("second", "d", false); Check("one without changes is not", Saved(), "first=a first=c second=b");
+            Check("the folder of the chart has its own", string.Join(" ", recoverer.GetLocalAutoSaves().Select(file => File.ReadAllText(file.FileName!))), "b");
+        }
+        finally { Environment.CurrentDirectory = before; Directory.Delete(folder, true); }
+    }
+
     private static void DocumentSwitch()
     {
         var editor = new TextEditor { FontSize = 13, WordWrap = false };
-        MajdataEdit.Editor.PreeditText.Attach(editor.TextArea);
+        MajdataEdit.Editor.PreeditText.Attach(editor);
         var window = Host(editor, 400, 120);
         var request = new Avalonia.Input.TextInput.TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
         editor.TextArea.RaiseEvent(request);
@@ -625,14 +674,15 @@ internal static class Program
             // One process stands in for every editor; nobody answers its pipe.
             using var self = Process.GetCurrentProcess();
             MajdataCore.AlphaSession Open() { var session = MajdataCore.AlphaSession.Create(); session.Register(false, self); return session; }
-            Open(); var second = Open();
+            var first = Open(); var second = Open();
             var console = new MajdataSessionUi.MultiControlWindow();
             console.Show(); Pump(100);
             string Listed() => string.Join(",", Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(console).OfType<CheckBox>().Select(box => box.Content));
             void Refresh() { Pump(3300); Pump(1000); }
-            Check("lists the open pairs", Listed(), "01,02");
-            var third = Open(); Refresh(); Check("a pair opened", Listed(), "01,02,03");
-            Directory.Delete(second.DirectoryPath, true); Refresh(); Check("a pair closed", Listed(), "01,03");
+            // Their numbers depend on the ports other running editors hold.
+            Check("lists the open pairs", Listed(), $"{first.Label},{second.Label}");
+            var third = Open(); Refresh(); Check("a pair opened", Listed(), $"{first.Label},{second.Label},{third.Label}");
+            Directory.Delete(second.DirectoryPath, true); Refresh(); Check("a pair closed", Listed(), $"{first.Label},{third.Label}");
             Directory.CreateDirectory(Path.Combine(MajdataCore.AlphaSession.Root, "RoomCache")); var errors = 0;
             EventHandler<System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs> count = (_, e) => { if (e.Exception is FormatException) errors++; };
             AppDomain.CurrentDomain.FirstChanceException += count; var sessions = MajdataCore.AlphaSession.List().Count; AppDomain.CurrentDomain.FirstChanceException -= count;

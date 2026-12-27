@@ -38,7 +38,7 @@ internal interface IAutoSaveIndexManager
     ///     Gets a new autosave filename.
     /// </summary>
     /// <returns></returns>
-    string GetNewAutoSaveFileName();
+    string GetNewAutoSaveFileName(string chartFolder);
 
     /// <summary>
     ///     Refreshes and maintains the index, deleting stale autosaves when the maximum is exceeded.

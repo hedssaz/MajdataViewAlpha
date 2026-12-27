@@ -95,6 +95,14 @@ public partial class MainWindow
         if (moveToPlace) InternalMoveWindow();
     }
 
+    // The windows belong to two apps, so macOS brings only Edit's forward.
+    internal void BringViewAlong()
+    {
+        if (AlphaSession.Current is not { } session || Native is not { IsVisible: true, WindowState: not WindowState.Minimized } window ||
+            window.TryGetPlatformHandle() is not Avalonia.Platform.IMacOSTopLevelPlatformHandle handle) return;
+        ViewApp.PlaceBelow(session, MajdataMac.Cocoa.SendInteger(handle.NSWindow, "windowNumber"));
+    }
+
     // Puts View to the left of Edit, as tall as Edit and with a square picture.
     private void InternalMoveWindow()
     {
@@ -108,6 +116,7 @@ public partial class MainWindow
         if (window.Screens.ScreenFromWindow(window) is { } screen && Left - screen.WorkingArea.X is >= smallest and var room)
             side = Math.Min(side, room);
         ViewApp.SetContent(session, new Rect(Left - side, Top, side, side));
+        BringViewAlong();
     }
 
     // Centres Edit together with the View that InternalMoveWindow puts beside it.

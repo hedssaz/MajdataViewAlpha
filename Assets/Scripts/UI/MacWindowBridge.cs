@@ -105,7 +105,7 @@ public sealed class MacWindowBridge : MonoBehaviour
     {
         if (Time.unscaledTime < nextPoll) return;
         nextPoll = Time.unscaledTime + PollInterval;
-        foreach (var request in new[] { "view-frame", "view-content", "view-title", "view-activate", "view-close" })
+        foreach (var request in new[] { "view-frame", "view-content", "view-title", "view-activate", "view-below", "view-close" })
         {
             var path = Path.Combine(folder, request);
             if (!File.Exists(path)) continue;
@@ -151,6 +151,12 @@ public sealed class MacWindowBridge : MonoBehaviour
             if (AlphaSession.Current.IsBackgroundWorker) return;
             SendBool(Application(), Selector("activateIgnoringOtherApps:"), true);
             SendObject(window, Selector("makeKeyAndOrderFront:"), IntPtr.Zero);
+        }
+        else if (request == "view-below")
+        {
+            const long below = -1;
+            if (AlphaSession.Current.IsBackgroundWorker || Screen.fullScreen || !long.TryParse(value, out var editor)) return;
+            OrderWindow(window, Selector("orderWindow:relativeTo:"), below, editor);
         }
         else if (!AlphaInstanceBadge.Recording && TryParse(value, out var frame))
         {
@@ -267,6 +273,7 @@ public sealed class MacWindowBridge : MonoBehaviour
     private static extern bool SendIsKind(IntPtr target, IntPtr selector, IntPtr type);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern void SendObject(IntPtr target, IntPtr selector, IntPtr value);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern void SendLong(IntPtr target, IntPtr selector, long value);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern void OrderWindow(IntPtr target, IntPtr selector, long place, long other);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern void SendDouble(IntPtr target, IntPtr selector, double value);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")]
     private static extern void SendBool(IntPtr target, IntPtr selector, [MarshalAs(UnmanagedType.I1)] bool value);

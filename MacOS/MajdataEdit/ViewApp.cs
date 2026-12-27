@@ -31,6 +31,9 @@ internal static class ViewApp
     internal static void SetContent(AlphaSession session, Rect content) => Request(session, "view-content", Text(content));
     internal static void SetTitle(AlphaSession session, string title) => Request(session, "view-title", title);
     internal static void Activate(AlphaSession session) => Request(session, "view-activate", "");
+    // Keeps the focus where it is. View stays under the editor's window, also when other apps cover both.
+    internal static void PlaceBelow(AlphaSession session, nint window) =>
+        Request(session, "view-below", window.ToString(CultureInfo.InvariantCulture));
     internal static void Close(AlphaSession session) => Request(session, "view-close", "");
 
     private static string Text(Rect area) =>

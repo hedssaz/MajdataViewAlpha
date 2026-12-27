@@ -91,19 +91,12 @@ public partial class MainWindow
         multiStatusTimer.Tick += (_, _) => { ApplyInstanceIdentity(); if (multiRecording) MultiStatus(); };
         multiStatusTimer.Start();
         Closed += (_, _) => { multiStatusTimer.Stop(); multiControlWindow?.Close(); };
+        var listener = new PipeListener(GroupControl.PipeName(Environment.ProcessId));
         while (!roomHandoffStop.IsCancellationRequested)
         {
-            NamedPipeServerStream? pipe = null;
-            try
-            {
-                pipe = new NamedPipeServerStream(GroupControl.PipeName(Environment.ProcessId), PipeDirection.InOut, 8,
-                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-                await pipe.WaitForConnectionAsync(roomHandoffStop.Token);
-                _ = HandleGroupPipe(pipe); pipe = null;
-            }
+            try { _ = HandleGroupPipe(await listener.Accept(roomHandoffStop.Token)); }
             catch (OperationCanceledException) when (roomHandoffStop.IsCancellationRequested) { break; }
             catch (Exception ex) { Debug.WriteLine(ex); await Task.Delay(500); }
-            finally { pipe?.Dispose(); }
         }
     }
     private async Task HandleGroupPipe(NamedPipeServerStream pipe)
