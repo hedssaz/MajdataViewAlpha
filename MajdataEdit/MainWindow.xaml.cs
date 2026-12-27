@@ -231,6 +231,8 @@ public partial class MainWindow : Window
         #region Abnormal termination handling
 
         AutoSaveManager.Of().CaptureChart = () => Dispatcher.Invoke(() => (maidataDir, CaptureRoomText()));
+        AutoSaveManager.Of().ReportFailure = error => Dispatcher.BeginInvoke(() => MessageBox.Show(this,
+            GetLocalizedString("AutosaveFailed") + "\n\n" + error.Message, GetLocalizedString("Warning"), MessageBoxButton.OK, MessageBoxImage.Warning));
         TraceStartup("timers wired");
 #if MACOS
         if (ChartArgument is { } requestedChart)

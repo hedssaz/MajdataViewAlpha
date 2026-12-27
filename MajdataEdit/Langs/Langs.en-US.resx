@@ -1370,4 +1370,5 @@ E <Fade*(False,8:1)><PVOVERLAY*(False)><COLOR*star=NULL><SIZE*star=NULL>,E
   <data name="ViewTopLeftBpm" xml:space="preserve"><value>Current BPM</value></data>
   <data name="ViewTopLeftMeter" xml:space="preserve"><value>Current meter</value></data>
   <data name="ViewTopLeftSubdivision" xml:space="preserve"><value>Current subdivision</value></data>
+  <data name="AutosaveFailed" xml:space="preserve"><value>Auto-save does not work at the moment, neither in the chart folder nor in the program folder. Please save often.</value></data>
 </root>

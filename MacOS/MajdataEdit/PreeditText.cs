@@ -6,11 +6,14 @@ namespace MajdataEdit.Editor;
 // reports that it cannot, and macOS draws nothing by itself.
 internal sealed class PreeditText : VisualLineElementGenerator
 {
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TextArea, PreeditText> attached = new();
     private readonly TextArea area;
     private readonly Client client;
     private string text = "";
     private int offset;
     private bool updating;
+    private bool committing, inserted;
+    private string? late;
     // The view reports scrolling while it takes over another document. Caret, selection and line
     // heights belong to the new one only once the area reports the change itself.
     private TextDocument? settled;
@@ -29,6 +32,13 @@ internal sealed class PreeditText : VisualLineElementGenerator
         };
         area.TextView.ScrollOffsetChanged += (_, _) => client.CaretMoved();
         area.LostFocus += (_, _) => Show("");
+        area.AddHandler(InputElement.KeyDownEvent, (_, _) => late = null, RoutingStrategies.Tunnel, true);
+        area.AddHandler(InputElement.TextInputEvent, (_, e) =>
+        {
+            if (committing) inserted = true;
+            else if (late != null && Letters(e.Text) == late) e.Handled = true;
+            late = null;
+        }, RoutingStrategies.Tunnel);
         area.DocumentChanged += (_, _) => { settled = area.Document; Show(""); client.CaretMoved(); };
     }
 
@@ -36,6 +46,7 @@ internal sealed class PreeditText : VisualLineElementGenerator
     {
         var area = editor.TextArea;
         var preedit = new PreeditText(area);
+        attached.Add(area, preedit);
         area.TextView.ElementGenerators.Add(preedit);
         // Avalonia asks for the client only when the focus moves, and the area can have it while no chart is open.
         editor.PropertyChanged += (_, e) =>
@@ -45,6 +56,26 @@ internal sealed class PreeditText : VisualLineElementGenerator
             area.RaiseEvent(new TextInputMethodClientRequeryRequestedEventArgs { RoutedEvent = InputMethod.TextInputMethodClientRequeryRequestedEvent });
         };
     }
+
+    // Turns the text that is being composed into ordinary text, as it is on screen.
+    internal static void Commit(TextArea area)
+    {
+        if (attached.TryGetValue(area, out var preedit) && preedit.text.Length > 0) preedit.Commit();
+    }
+
+    private void Commit()
+    {
+        var composed = text;
+        (committing, inserted) = (true, false);
+        // The input method may insert the letters itself, during this call or after it.
+        try { client.Abandon(); }
+        finally { committing = false; }
+        if (inserted) return;
+        area.PerformTextInput(composed);
+        late = Letters(composed);
+    }
+
+    private static string Letters(string? value) => string.Concat((value ?? "").Where(char.IsLetterOrDigit));
 
     private void Show(string value)
     {

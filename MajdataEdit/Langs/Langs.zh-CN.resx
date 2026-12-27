@@ -1426,4 +1426,5 @@ E <Fade*(False,8:1)><PVOVERLAY*(False)><COLOR*star=NULL><SIZE*star=NULL>,E
   <data name="ViewTopLeftBpm" xml:space="preserve"><value>当前 BPM</value></data>
   <data name="ViewTopLeftMeter" xml:space="preserve"><value>当前拍号</value></data>
   <data name="ViewTopLeftSubdivision" xml:space="preserve"><value>当前分音</value></data>
+  <data name="AutosaveFailed" xml:space="preserve"><value>自动保存目前无法工作：谱面文件夹和程序的数据文件夹都写不进去。请记得经常手动保存。</value></data>
 </root>

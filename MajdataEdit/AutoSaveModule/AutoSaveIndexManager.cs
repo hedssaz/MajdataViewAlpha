@@ -31,7 +31,13 @@ internal class AutoSaveIndexManager : IAutoSaveIndexManager
         {
             // Read or write the index only when the new directory differs from the configured directory.
             curPath = path;
-            LoadOrCreateIndexFile();
+            try { LoadOrCreateIndexFile(); }
+            catch
+            {
+                // The next attempt has to start with the folder again.
+                curPath = null;
+                throw;
+            }
         }
 
         isReady = true;

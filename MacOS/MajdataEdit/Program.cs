@@ -23,6 +23,7 @@ internal static class Program
         // Avalonia's application delegate takes the focus at every start, which a worker must not do.
         .With(new MacOSPlatformOptions { ShowInDock = !background, DisableAvaloniaAppDelegate = background })
         .With(Renderer())
+        .AfterPlatformServicesSetup(_ => MajdataMac.FramePacer.Install())
         .With(Fonts());
 
     // The setting takes effect at the next start, because Avalonia creates its renderer first.

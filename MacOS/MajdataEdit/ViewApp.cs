@@ -9,11 +9,15 @@ namespace MajdataEdit;
 // All rectangles are in points from the top left of the primary display.
 internal static class ViewApp
 {
-    internal readonly record struct Placement(Rect Frame, Size Content);
+    internal readonly record struct Placement(Rect Frame, Size Content, bool Visible);
 
     internal static string? Executable => AppBundles.Executable(AppBundles.ViewName);
 
     internal static bool IsReady(AlphaSession session) => File.Exists(Path.Combine(session.DirectoryPath, "view-ready"));
+
+    // An unreadable report is one that View is just writing.
+    internal static bool IsVisible(AlphaSession session) =>
+        Read(session)?.Visible ?? File.Exists(Path.Combine(session.DirectoryPath, "view-window"));
 
     // Null until View has a window, and when View is caught in the middle of writing the file.
     internal static Placement? Read(AlphaSession session)
@@ -23,8 +27,8 @@ internal static class ViewApp
         catch (IOException) { return null; }
         var numbers = text.Split(' ').Select(part =>
             double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : double.NaN).ToArray();
-        return numbers.Length != 6 || numbers.Any(double.IsNaN) ? null
-            : new Placement(new Rect(numbers[0], numbers[1], numbers[2], numbers[3]), new Size(numbers[4], numbers[5]));
+        return numbers.Length != 7 || numbers.Any(double.IsNaN) ? null
+            : new Placement(new Rect(numbers[0], numbers[1], numbers[2], numbers[3]), new Size(numbers[4], numbers[5]), numbers[6] != 0);
     }
 
     internal static void SetFrame(AlphaSession session, Rect frame) => Request(session, "view-frame", Text(frame));

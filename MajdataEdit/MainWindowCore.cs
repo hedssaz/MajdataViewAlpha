@@ -1302,6 +1302,7 @@ public partial class MainWindow : Window
         try
         {
 #if MACOS
+            MajdataMac.FramePacer.Check(this, ViewIsVisible);
             UpdateTimeDisplay();
 #endif
             DrawWave();
