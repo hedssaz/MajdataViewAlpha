@@ -26,9 +26,12 @@ internal sealed class MajnetPanel : Window
     private readonly ScrollViewer list = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     private readonly Action<string, bool> openChart;
     private readonly Dictionary<string, string> downloaded = new();
-    private readonly Dictionary<string, (Button Open, Button Preview)> localActions = new();
+    private readonly Dictionary<string, (Button Download, Button Open, Button Preview)> localActions = new();
+    private readonly List<JObject> waiting = new();
+    // What the button of a song says while it waits or loads. Songs that are not here can be downloaded.
+    private readonly Dictionary<string, string> loadingTexts = new();
     private readonly Button download = SessionTheme.Button("下载已选（0）");
-    private readonly ProgressBar downloadProgress = new() { Minimum = 0, Maximum = 100, Height = 6, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 6, 0, 6) };
+    private readonly ProgressBar downloadProgress = new() { Minimum = 0, Maximum = 100, Height = 8, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 6, 0, 6) };
     // The characters Windows forbids, on every platform: a song keeps one folder name and can be copied anywhere.
     private static readonly char[] invalidNameCharacters =
         Enumerable.Range(0, 32).Select(code => (char)code).Concat("\"<>|:*?\\/").ToArray();
@@ -137,7 +140,7 @@ internal sealed class MajnetPanel : Window
                 card.Children.Add(SessionTheme.Text(string.Join(" · ", tags), true));
                 var row = new WrapPanel { Margin = new Thickness(0, 7, 0, 0) };
                 var browse = SessionTheme.Button("查看 / 试玩"); browse.Click += (_, _) => OpenUrl("https://majdata.net/song?id=" + Uri.EscapeDataString(id));
-                var get = SessionTheme.Button("下载"); get.Margin = new Thickness(6, 0, 0, 0);
+                var get = SessionTheme.Button("下载"); get.MinWidth = 86;
                 get.Click += async (_, _) => await Download(new[] { chart }); row.Children.Add(browse); row.Children.Add(get);
                 var open = SessionTheme.Button("打开谱面");
                 var preview = SessionTheme.Button("加入谱面列表");
@@ -145,8 +148,8 @@ internal sealed class MajnetPanel : Window
                 preview.Click += (_, _) => OpenDownloaded(id, true);
                 var localPath = Path.Combine(Path.GetFullPath(destination.Text.Trim()), ChartFolderName(chart, id));
                 if (File.Exists(Path.Combine(localPath, "maidata.txt"))) downloaded[id] = localPath;
-                open.IsEnabled = preview.IsEnabled = downloaded.ContainsKey(id);
-                localActions[id] = (open, preview);
+                localActions[id] = (get, open, preview);
+                UpdateActions(id);
                 row.Children.Add(open); row.Children.Add(preview);
                 foreach (var button in row.Children.OfType<Button>()) button.Margin = new Thickness(0, 0, 6, 6);
                 card.Children.Add(row); results.Children.Add(SessionTheme.Card(card));
@@ -174,23 +177,42 @@ internal sealed class MajnetPanel : Window
         }
         catch (Exception e) { status.Text = e.Message; }
     }
+    private void UpdateActions(string id)
+    {
+        if (!localActions.TryGetValue(id, out var buttons)) return;
+        var busy = loadingTexts.TryGetValue(id, out var text);
+        buttons.Download.Content = busy ? text : downloaded.ContainsKey(id) ? "已下载" : "下载";
+        buttons.Download.IsEnabled = !busy;
+        buttons.Open.IsEnabled = buttons.Preview.IsEnabled = downloaded.ContainsKey(id);
+    }
+    private void SetLoadingText(string id, string? text)
+    {
+        if (text == null) loadingTexts.Remove(id); else loadingTexts[id] = text;
+        UpdateActions(id);
+    }
     private async Task Download(JObject[] charts)
     {
-        if (downloading || charts.Length == 0) return;
-        downloading = true; download.IsEnabled = false;
-        downloadProgress.Visibility = Visibility.Visible; downloadProgress.Value = 0;
+        foreach (var chart in charts)
+        {
+            var id = (string?)chart["id"] ?? "";
+            if (!Guid.TryParse(id, out _) || loadingTexts.ContainsKey(id)) continue;
+            waiting.Add(chart); SetLoadingText(id, "排队中");
+        }
+        // The running download takes the new songs over.
+        if (downloading || waiting.Count == 0) return;
+        downloading = true;
+        downloadProgress.Visibility = Visibility.Visible; downloadProgress.Value = 0; downloadProgress.IsIndeterminate = true;
         using var stop = downloadStop = new CancellationTokenSource();
         int completed = 0; var failures = new List<string>();
-        string root = "";
         try
         {
-            root = Path.GetFullPath(destination.Text.Trim()); Directory.CreateDirectory(root);
+            var root = Path.GetFullPath(destination.Text.Trim()); Directory.CreateDirectory(root);
             var skipPv = excludePv.IsChecked == true;
-            foreach (var chart in charts)
+            while (waiting.Count > 0)
             {
                 stop.Token.ThrowIfCancellationRequested();
-                var id = (string?)chart["id"] ?? "";
-                if (!Guid.TryParse(id, out _)) continue;
+                var chart = waiting[0]; waiting.RemoveAt(0);
+                var id = (string)chart["id"]!;
                 var name = string.Concat(((string?)chart["title"] ?? "Chart").Select(c => invalidNameCharacters.Contains(c) ? '_' : c)).Trim().TrimEnd('.');
                 if (name.Length > 70) name = name[..70];
                 var final = Path.Combine(root, ChartFolderName(chart, id));
@@ -198,12 +220,9 @@ internal sealed class MajnetPanel : Window
                 {
                     if (File.Exists(Path.Combine(final, "maidata.txt")) &&
                         (File.Exists(Path.Combine(final, "track.mp3")) || File.Exists(Path.Combine(final, "track.ogg"))))
-                    {
-                        downloaded[id] = final; completed++;
-                        if (localActions.TryGetValue(id, out var existingButtons))
-                            existingButtons.Open.IsEnabled = existingButtons.Preview.IsEnabled = true;
-                    }
+                    { downloaded[id] = final; completed++; }
                     else failures.Add(name + "：已有目录不完整，请移动该目录后重试");
+                    SetLoadingText(id, null);
                     continue;
                 }
                 var temp = Path.Combine(root, ".majnet-" + Guid.NewGuid().ToString("N"));
@@ -211,19 +230,29 @@ internal sealed class MajnetPanel : Window
                 try
                 {
                     var fileIndex = 0;
-                    var files = new[] { ("chart", "maidata.txt", false), ("track", "track.mp3", false), ("image?fullImage=true", "bg.jpg", true), ("video", "pv.mp4", true) }
+                    var files = new[] { ("chart", "maidata.txt", false, "谱面"), ("track", "track.mp3", false, "音乐"), ("image?fullImage=true", "bg.jpg", true, "封面"), ("video", "pv.mp4", true, "视频") }
                         .Where(file => !skipPv || file.Item1 != "video").ToArray();
-                    foreach (var file in files)
+                    void Report(string detail, double? part)
                     {
-                        status.Text = $"下载 {completed + failures.Count + 1}/{charts.Length} · {name} · {file.Item2}";
+                        var done = completed + failures.Count; var total = done + 1 + waiting.Count;
+                        var song = (fileIndex + (part ?? 0)) / files.Length;
+                        downloadProgress.IsIndeterminate = part == null;
+                        if (part != null) downloadProgress.Value = 100 * (done + song) / total;
+                        SetLoadingText(id, part == null && fileIndex == 0 ? "连接中…" : $"下载中 {song:P0}");
+                        status.Text = $"正在下载第 {done + 1} 首，共 {total} 首：{name}\n{files[fileIndex].Item4} · {detail}";
+                    }
+                    for (; fileIndex < files.Length; fileIndex++)
+                    {
+                        var file = files[fileIndex];
+                        // The server can take seconds to answer.
+                        Report("等待服务器响应…", null);
                         using var response = await Http.GetAsync(Api + id + "/" + file.Item1, HttpCompletionOption.ResponseHeadersRead, stop.Token);
-                        if (file.Item3 && response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.NoContent) { fileIndex++; continue; }
+                        if (file.Item3 && response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.NoContent) continue;
                         response.EnsureSuccessStatusCode();
                         if (response.Content.Headers.ContentType?.MediaType == "text/html") throw new IOException("服务器返回了网页，请稍后重试");
                         await using var stream = await response.Content.ReadAsStreamAsync(stop.Token);
                         await using var output = File.Create(Path.Combine(temp, file.Item2));
-                        var total = response.Content.Headers.ContentLength;
-                        downloadProgress.IsIndeterminate = !total.HasValue || total.Value <= 0;
+                        var size = response.Content.Headers.ContentLength;
                         var buffer = new byte[65536]; long received = 0; var lastUpdate = Stopwatch.StartNew();
                         int read;
                         while ((read = await stream.ReadAsync(buffer.AsMemory(), stop.Token)) != 0)
@@ -231,20 +260,18 @@ internal sealed class MajnetPanel : Window
                             await output.WriteAsync(buffer.AsMemory(0, read), stop.Token); received += read;
                             if (lastUpdate.ElapsedMilliseconds < 100) continue;
                             lastUpdate.Restart();
-                            status.Text = $"下载 {completed + failures.Count + 1}/{charts.Length} · {name} · {file.Item2}\n{received / 1048576d:F1} MB" + (total.HasValue ? $" / {total.Value / 1048576d:F1} MB" : "");
-                            if (total > 0) downloadProgress.Value = 100d * (completed + failures.Count + (fileIndex + Math.Clamp((double)received / total.Value, 0, 1)) / files.Length) / charts.Length;
+                            Report($"{received / 1048576d:F1} MB" + (size > 0 ? $" / {size.Value / 1048576d:F1} MB" : ""),
+                                size > 0 ? Math.Clamp((double)received / size.Value, 0, 1) : null);
                         }
-                        fileIndex++;
                     }
                     Directory.Move(temp, final); completed++;
                     downloaded[id] = final;
-                    if (localActions.TryGetValue(id, out var buttons)) buttons.Open.IsEnabled = buttons.Preview.IsEnabled = true;
                 }
                 catch (Exception ex) when (ex is HttpRequestException or IOException) { failures.Add(name + "：" + ex.Message); }
                 catch (OperationCanceledException) when (!stop.IsCancellationRequested) { failures.Add(name + "：下载超时，请重试"); }
-                finally { if (Directory.Exists(temp)) Directory.Delete(temp, true); }
+                finally { SetLoadingText(id, null); if (Directory.Exists(temp)) Directory.Delete(temp, true); }
             }
-            status.Text = $"已下载 {completed}/{charts.Length} 个谱面" + (failures.Count > 0 ? "\n" + string.Join("\n", failures) : "");
+            status.Text = $"已下载 {completed}/{completed + failures.Count} 个谱面" + (failures.Count > 0 ? "\n" + string.Join("\n", failures) : "");
             downloadProgress.IsIndeterminate = false; downloadProgress.Value = 100;
             if (completed > 0 && !closed) OpenUrl(root);
         }
@@ -253,7 +280,9 @@ internal sealed class MajnetPanel : Window
         { if (!closed) status.Text = "下载失败：" + ex.Message; }
         finally
         {
-            downloading = false; downloadStop = null; download.IsEnabled = true;
+            downloading = false; downloadStop = null;
+            waiting.Clear();
+            foreach (var id in loadingTexts.Keys.ToArray()) SetLoadingText(id, null);
             downloadProgress.IsIndeterminate = false;
             foreach (var check in checks) check.IsChecked = selected.ContainsKey((string)check.Tag);
             UpdateSelection();
