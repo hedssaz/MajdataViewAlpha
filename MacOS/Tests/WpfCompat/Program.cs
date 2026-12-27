@@ -659,6 +659,14 @@ internal static class Program
         Insert("nihao"); Check("but only once", editor.Text, "1,ni haonihao");
         client.SetPreeditText("a"); MajdataEdit.Editor.PreeditText.Commit(area);
         window.KeyPress(Key.A, RawInputModifiers.None, PhysicalKey.A, "a"); Insert("a"); Check("the next key counts", editor.Text, "1,ni haonihaoaa");
+        // As in the main window: the shortcut commits before the same key press reaches the text.
+        EventHandler<Avalonia.Input.KeyEventArgs> save = (_, e) => { if (e.Key != Key.S) return; e.Handled = true; MajdataEdit.Editor.PreeditText.Commit(area); };
+        window.AddHandler(InputElement.KeyDownEvent, save, RoutingStrategies.Tunnel);
+        editor.Text = ""; client.SetPreeditText("ni"); window.KeyPress(Key.S, RawInputModifiers.Meta, PhysicalKey.S, null);
+        Insert("ni"); Check("late letters after a shortcut are not doubled", editor.Text, "ni");
+        editor.Text = ""; client.SetPreeditText("ni"); window.KeyPress(Key.S, RawInputModifiers.Meta, PhysicalKey.S, null);
+        client.SetPreeditText("ni"); client.SetPreeditText(null); Insert("ni"); Check("the same letters composed again count", editor.Text, "nini");
+        window.RemoveHandler(InputElement.KeyDownEvent, save);
         void InsertAtOnce(object? sender, EventArgs e) { client.ResetRequested -= InsertAtOnce; Insert("ni"); }
         client.ResetRequested += InsertAtOnce;
         editor.Text = ""; client.SetPreeditText("n i"); MajdataEdit.Editor.PreeditText.Commit(area);
