@@ -65,7 +65,7 @@ internal static class Program
         AppBuilder.Configure<TestApp>().UseSkia().UseHarfBuzz().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
             .SetupWithLifetime(lifetime);
         foreach (var test in new Action[] { Mouse, Order, Capture, Toggle, Visible, KeyRoutes, Shortcuts, Animations, KeyFrames, Resources, Localisation,
-                     HostedPages, NativeWindows, FailingHandlers, Dispatching, HiddenElements, Properties, Images, Fonts, Editor, EditorClicks, InputMethod, DocumentSwitch, Autosave, WindowGroups, Screen })
+                     HostedPages, NativeWindows, FailingHandlers, Dispatching, HiddenElements, Properties, Images, Fonts, Editor, EditorClicks, FocusAfterMenus, InputMethod, DocumentSwitch, Autosave, RenderTimer, WindowGroups, Screen })
         {
             Console.WriteLine("-- " + test.Method.Name);
             test();
@@ -585,6 +585,48 @@ internal static class Program
         window.Close();
     }
 
+    private static void FocusAfterMenus()
+    {
+        var text = new TextBox { Height = 30 }; var other = new TextBox { Height = 30 };
+        var command = new MenuItem { Header = "Command" }; var search = new MenuItem { Header = "Search" }; search.Click += (_, _) => other.Focus();
+        var inner = new MenuItem { Header = "Inner" };
+        var file = new MenuItem { Header = "File", Items = { command, search, new MenuItem { Header = "More", Items = { inner } } } };
+        var edit = new MenuItem { Header = "Edit", Items = { new MenuItem { Header = "Undo" } } };
+        var menu = new Menu { Items = { file, edit } };
+        var list = new ComboBox { Items = { "a", "b" }, SelectedIndex = 0 };
+        var target = new Border { Height = 40, Background = Brushes.Gray };
+        var picked = new MenuItem { Header = "Picked" }; var context = new System.Windows.Controls.ContextMenu { Items = { picked } }; target.ContextMenu = context;
+        var window = Host(new StackPanel { Children = { menu, text, other, list, target } }, 400, 300);
+        window.Activate();
+        string Focused() => window.FocusManager!.GetFocusedElement() switch
+        { null => "nothing", var item when item == text => "text", var item when item == other => "other", var item when item == list => "list", var item => item.GetType().Name };
+        void Click(Visual element, Avalonia.Input.MouseButton button = Avalonia.Input.MouseButton.Left)
+        {
+            var top = TopLevel.GetTopLevel(element)!; var at = element.TranslatePoint(new Point(element.Bounds.Width / 2, element.Bounds.Height / 2), top)!.Value;
+            top.MouseMove(at); top.MouseDown(at, button); top.MouseUp(at, button); Pump();
+        }
+        void Press(Key key) { window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null); window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null); Pump(); }
+        void Check(string name, string expected) { Program.Check("focus after " + name, (Focused(), menu.IsOpen || context.IsOpen || list.IsDropDownOpen), (expected, false)); text.Focus(); }
+
+        text.Focus();
+        Click(file); Press(Key.Escape); Check("Escape in the menu bar", "text");
+        Click(file); Press(Key.Down); Press(Key.Escape); Check("Escape in a list of the menu bar", "text");
+        Click(file); Click(file); Check("a second click on the menu", "text");
+        Click(file); Click(edit); Press(Key.Escape); Check("moving to another menu", "text");
+        Click(file); Click(target); Check("a click elsewhere", "text");
+        Click(file); Click(command); Check("a command", "text");
+        Click(file); Click(search); Check("a command that moves it", "other");
+        Click(target, Avalonia.Input.MouseButton.Right); Press(Key.Escape); Check("Escape in a context menu", "text");
+        Click(target, Avalonia.Input.MouseButton.Right); Click(picked); Check("a context menu command", "text");
+        Click(list); Press(Key.Escape); Check("Escape in a list", "text");
+        Click(list); Click(list.ContainerFromIndex(1)!); Check("a choice from a list", "text"); Program.Check("the choice", list.SelectedIndex, 1);
+        list.Focus(NavigationMethod.Tab); Press(Key.Space); Press(Key.Escape); Check("a list opened with the keyboard", "list");
+        Click(file); text.IsVisible = false; Pump(); Press(Key.Escape); Program.Check("the element is gone, the menu too", menu.IsOpen, false);
+        text.IsVisible = true; Pump(); text.Focus();
+        Press(Key.LeftAlt); Check("a tap on Option", "text");
+        window.Close();
+    }
+
     private static void InputMethod()
     {
         var editor = new TextEditor { FontSize = 13, IsReadOnly = true };
@@ -607,13 +649,27 @@ internal static class Program
         editor.IsReadOnly = true; Check("and leaves with the chart", (asked, Width()), ("+-", plain));
         editor.IsReadOnly = false; client.SetPreeditText("ni"); client.SetPreeditText(null);
         Check("cancelling leaves nothing behind", (asked, Width(), editor.CaretOffset, editor.Text), ("+-+", plain, 2, "1,"));
+
+        var area = editor.TextArea;
+        void Insert(string text) => area.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = text });
+        MajdataEdit.Editor.PreeditText.Commit(area); Check("nothing composed, nothing to commit", editor.Text, "1,");
+        client.SetPreeditText("ni hao"); MajdataEdit.Editor.PreeditText.Commit(area);
+        Check("a command keeps what was composed", (editor.Text, Width() > plain, editor.CaretOffset), ("1,ni hao", true, 8));
+        Insert("nihao"); Check("an input method that inserts it later does not double it", editor.Text, "1,ni hao");
+        Insert("nihao"); Check("but only once", editor.Text, "1,ni haonihao");
+        client.SetPreeditText("a"); MajdataEdit.Editor.PreeditText.Commit(area);
+        window.KeyPress(Key.A, RawInputModifiers.None, PhysicalKey.A, "a"); Insert("a"); Check("the next key counts", editor.Text, "1,ni haonihaoaa");
+        void InsertAtOnce(object? sender, EventArgs e) { client.ResetRequested -= InsertAtOnce; Insert("ni"); }
+        client.ResetRequested += InsertAtOnce;
+        editor.Text = ""; client.SetPreeditText("n i"); MajdataEdit.Editor.PreeditText.Commit(area);
+        Check("an input method that inserts it at once has the last word", editor.Text, "ni");
         window.Close();
     }
 
     private static void Autosave()
     {
         var folder = Directory.CreateTempSubdirectory("wpfcompat").FullName; var before = Environment.CurrentDirectory;
-        Environment.CurrentDirectory = Directory.CreateDirectory(Path.Combine(folder, "data")).FullName;
+        var data = Environment.CurrentDirectory = Directory.CreateDirectory(Path.Combine(folder, "data")).FullName;
         try
         {
             var manager = MajdataEdit.AutoSaveModule.AutoSaveManager.Of(); var recoverer = new MajdataEdit.AutoSaveModule.AutoSaveRecoverer();
@@ -630,8 +686,31 @@ internal static class Program
             Check("every chart left with changes is saved under its own folder", Saved(), "first=a first=c second=b");
             Leave("second", "d", false); Check("one without changes is not", Saved(), "first=a first=c second=b");
             Check("the folder of the chart has its own", string.Join(" ", recoverer.GetLocalAutoSaves().Select(file => File.ReadAllText(file.FileName!))), "b");
+
+            const UnixFileMode locked = UnixFileMode.UserRead | UnixFileMode.UserExecute, open = locked | UnixFileMode.UserWrite;
+            var told = 0; manager.ReportFailure = _ => told++;
+            var guarded = Directory.CreateDirectory(Path.Combine(folder, "guarded")).FullName;
+            File.SetUnixFileMode(guarded, locked);
+            Leave("guarded", "e", true); Leave("guarded", "f", true);
+            Check("a write-protected chart is saved centrally, without a message", (Saved(), told), ("first=a first=c guarded=e guarded=f second=b", 0));
+            foreach (var place in Directory.GetDirectories(data, "*", SearchOption.AllDirectories)) File.SetUnixFileMode(place, locked);
+            Leave("guarded", "g", true); Leave("guarded", "g", false); Leave("guarded", "g", true);
+            Check("no place left is reported once", (Saved(), told), ("first=a first=c guarded=e guarded=f second=b", 1));
+            foreach (var place in Directory.GetDirectories(data, "*", SearchOption.AllDirectories)) File.SetUnixFileMode(place, open);
+            Leave("guarded", "g", false); Check("and the changes are saved as soon as that works", Saved().Contains("guarded=g"));
+            File.SetUnixFileMode(guarded, open);
+            Leave("guarded", "h", true); Check("also in the folder of the chart", string.Join(" ", recoverer.GetLocalAutoSaves().Select(file => File.ReadAllText(file.FileName!))), "h");
         }
         finally { Environment.CurrentDirectory = before; Directory.Delete(folder, true); }
+    }
+
+    // FramePacer.cs finds these by name and does nothing when one is missing, which only a slower waveform would show.
+    private static void RenderTimer()
+    {
+        Type? Field(string type, string name) => typeof(Visual).Assembly.GetType("Avalonia.Rendering." + type)?.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)?.FieldType;
+        Check("the render loop holds its timer", Field("DefaultRenderLoop", "_timer")?.Name, "IRenderTimer");
+        Check("the timer holds the platform's", Field("ThreadProxyRenderTimer", "_inner")?.Name, "IRenderTimer");
+        Check("and its thread", Field("ThreadProxyRenderTimer", "_timerThread"), typeof(Thread));
     }
 
     private static void DocumentSwitch()

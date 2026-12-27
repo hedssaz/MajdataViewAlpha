@@ -12,6 +12,8 @@
         <ImplicitUsings>disable</ImplicitUsings>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+        <!-- FramePacer.cs is a render timer. The packages below are pinned to one version. -->
+        <AvaloniaAccessUnstablePrivateApis>true</AvaloniaAccessUnstablePrivateApis>
         <SatelliteResourceLanguages>en-US;ja;zh-CN</SatelliteResourceLanguages>
         <Version>0.6.2</Version>
         <Authors>Jian04</Authors>

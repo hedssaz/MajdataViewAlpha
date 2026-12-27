@@ -11,13 +11,14 @@ using UnityEngine;
 
 // macOS does not let Edit move or raise another process's window. Edit drops requests into the
 // session folder and View applies them to its own window. Frames are "x y width height" in
-// points, measured from the top left corner of the primary display.
+// points, measured from the top left corner of the primary display. View reports its own as
+// "x y width height contentWidth contentHeight visible".
 public sealed class MacWindowBridge : MonoBehaviour
 {
     private const float PollInterval = 0.05f;
     private const int EditorGoneChecks = 3;
     private string folder;
-    private string publishedFrame;
+    private string publishedFrame, lastFrame;
     private float nextPoll;
 
     // The bundle is an agent (LSUIElement), because a regular app takes the focus and a Dock tile
@@ -173,12 +174,28 @@ public sealed class MacWindowBridge : MonoBehaviour
 
     private void PublishFrame()
     {
+        const ulong visible = 2;
         var window = Window();
-        if (window == IntPtr.Zero) return;
-        var frame = SendRect(window, Selector("frame"));
-        var content = SendRectForRect(window, Selector("contentRectForFrameRect:"), frame);
-        var text = string.Format(CultureInfo.InvariantCulture, "{0} {1} {2} {3} {4} {5}",
-            frame.X, PrimaryHeight() - frame.Y - frame.Height, frame.Width, frame.Height, content.Width, content.Height);
+        if (window != IntPtr.Zero)
+        {
+            var frame = SendRect(window, Selector("frame"));
+            var content = SendRectForRect(window, Selector("contentRectForFrameRect:"), frame);
+            lastFrame = string.Format(CultureInfo.InvariantCulture, "{0} {1} {2} {3} {4} {5}",
+                frame.X, PrimaryHeight() - frame.Y - frame.Height, frame.Width, frame.Height, content.Width, content.Height);
+        }
+        if (lastFrame == null) return;
+        // Edit paces its frames differently while nothing of this window can be seen.
+        var seen = window != IntPtr.Zero && (SendCount(window, Selector("occlusionState")) & visible) != 0;
+        Publish(lastFrame + (seen ? " 1" : " 0"));
+    }
+
+    private void OnApplicationQuit()
+    {
+        if (lastFrame != null) Publish(lastFrame + " 0");
+    }
+
+    private void Publish(string text)
+    {
         if (text == publishedFrame) return;
         try { File.WriteAllText(Path.Combine(folder, "view-window"), text); publishedFrame = text; }
         catch (IOException) { }

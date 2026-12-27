@@ -106,6 +106,10 @@ unwanted="$(find "$app" \( -iname '*.exe' -o -iname '*.pyd' -o -iname '*.bat' -o
     -o -name __pycache__ -o -name '._*' -o -name .DS_Store -o -name 'bass*.dll' \) -print; grep -rlaF -e "$root" -e "$HOME/" "$app" || true)"
 [[ -z "$unwanted" ]] || { echo "These files do not belong into the app:\n$unwanted" >&2; exit 1; }
 
+if pgrep -qf "$out/MajdataAlpha.app/"; then
+    echo "$out/MajdataAlpha.app is running and was left alone. The new build is $app"
+    exit
+fi
 [[ ! -d "$out/MajdataAlpha.app" ]] || rm -r "$out/MajdataAlpha.app"
 mv "$app" "$out/MajdataAlpha.app"
 echo "Built $out/MajdataAlpha.app ($(du -sh "$out/MajdataAlpha.app" | cut -f1 | tr -d ' '))"

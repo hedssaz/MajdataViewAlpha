@@ -1404,4 +1404,5 @@ E <Fade*(False,8:1)><PVOVERLAY*(False)><COLOR*star=NULL><SIZE*star=NULL>,E
   <data name="ViewTopLeftBpm" xml:space="preserve"><value>現在の BPM</value></data>
   <data name="ViewTopLeftMeter" xml:space="preserve"><value>現在の拍子</value></data>
   <data name="ViewTopLeftSubdivision" xml:space="preserve"><value>現在の分音</value></data>
+  <data name="AutosaveFailed" xml:space="preserve"><value>自動保存ができません。譜面のフォルダーにも、プログラムのフォルダーにも書き込めません。こまめに保存してください。</value></data>
 </root>

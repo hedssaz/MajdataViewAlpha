@@ -66,9 +66,7 @@ public partial class MainWindow
     // The autosave timer only sees the chart in front.
     private void AutoSaveOpenChart()
     {
-        if (activeChartDocument == null) return;
-        try { AutoSaveManager.Of().SaveChanges(); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Debug.WriteLine(error); }
+        if (activeChartDocument != null) AutoSaveManager.Of().SaveChanges();
     }
 
     private void UpdateChartDocumentCaption(ChartDocument document)

@@ -35,6 +35,14 @@ public sealed class AutoSaveManager
     /// </summary>
     internal Func<(string Folder, string Text)> CaptureChart = () => (MainWindow.maidataDir, SimaiProcess.ExportText());
 
+    /// <summary>
+    ///     Called when a chart could not be stored anywhere. Not repeated until an autosave has worked again.
+    ///     Also called on the timer thread.
+    /// </summary>
+    internal Action<Exception> ReportFailure = _ => { };
+
+    private bool failureReported;
+
     private readonly object saveLock = new();
 
     /// <summary>
@@ -97,18 +105,34 @@ public sealed class AutoSaveManager
 
         // Mark the changes as saved first, so that typing during the save counts for the next one.
         isFileChanged = false;
+        Exception? failure = null;
         try
         {
             // Perform autosave.
             var (folder, text) = CaptureChart();
+            var saved = false;
             lock (saveLock)
-                foreach (var saver in autoSavers) saver.DoAutoSave(folder, text);
+                foreach (var saver in autoSavers)
+                    // The folder of the chart can be write-protected, so each place counts on its own.
+                    try { saved |= saver.DoAutoSave(folder, text); }
+                    catch (Exception error) when (error is not LocalDirNotOpenYetException) { failure = error; }
+            if (saved) failure = null;
         }
         catch
         {
             isFileChanged = true;
             throw;
         }
+
+        if (failure == null)
+        {
+            failureReported = false;
+            return;
+        }
+        isFileChanged = true;
+        if (failureReported) return;
+        failureReported = true;
+        ReportFailure(failure);
     }
 
     public void SetAutoSaveEnable(bool enabled)

@@ -12,17 +12,19 @@ namespace MajdataEdit.AutoSaveModule;
 public class GlobalAutoSave : IAutoSave
 {
     private readonly IAutoSaveIndexManager indexManager = new AutoSaveIndexManager();
-    private readonly IAutoSaveContext saveContext = new GlobalAutoSaveContext();
+    // The working directory can change later.
+    private readonly string savePath = new GlobalAutoSaveContext().GetSavePath();
 
     public GlobalAutoSave()
     {
-        indexManager.ChangePath(saveContext.GetSavePath());
         indexManager.SetMaxAutoSaveCount(AutoSaveManager.GLOBAL_AUTOSAVE_MAX_COUNT);
     }
 
 
     public bool DoAutoSave(string folder, string text)
     {
+        indexManager.ChangePath(savePath);
+
         var newSaveFilePath = indexManager.GetNewAutoSaveFileName(folder);
 
         System.IO.File.WriteAllText(newSaveFilePath, text);

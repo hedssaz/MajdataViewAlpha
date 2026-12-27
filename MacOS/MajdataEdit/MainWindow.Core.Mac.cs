@@ -88,6 +88,8 @@ public partial class MainWindow
 
     private static string? FindMajdataViewExecutable() => ViewApp.Executable;
 
+    private static bool ViewIsVisible() => AlphaSession.Current is { } session && ViewApp.IsVisible(session);
+
     private void InternalSwitchWindow(bool moveToPlace = true)
     {
         if (AlphaSession.Current is not { } session) return;

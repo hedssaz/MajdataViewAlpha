@@ -1,3 +1,5 @@
+using Avalonia.LogicalTree;
+
 namespace MajdataEdit;
 
 public partial class MainWindow
@@ -7,6 +9,10 @@ public partial class MainWindow
     {
         InitializeComponent(true);
         this.PreviewKeyDown += SidebarKeyDown;
+        this.PreviewKeyDown += ShortcutBeforeControl;
+        KeyDown += (_, e) => RunShortcut(e, e.Key);
+        // Keys pressed in a context menu do not pass through the window.
+        FumenContextMenu.KeyDown += (_, e) => RunShortcut(e, e.Key);
         Closing += Window_Closing;
         Loaded += Window_Loaded;
         EditorRoot.DragEnter += Grid_DragEnter;
@@ -42,6 +48,34 @@ public partial class MainWindow
         Command("Mirror180", () => Mirror180Command_Executed(FumenContent, null!));
         Command("Mirror45", () => Mirror45Command_Executed(FumenContent, null!));
         Command("MirrorCcw45", () => MirrorCcw45Command_Executed(FumenContent, null!));
+    }
+
+    private static readonly string[] selectionCommands = ["MirrorLR", "MirrorUD", "Mirror180", "Mirror45", "MirrorCcw45"];
+
+    // The text has these bindings itself. Everywhere else in the window they work as menu shortcuts do on macOS.
+    private void RunShortcut(KeyEventArgs e, Key key)
+    {
+        if (e.Handled || customShortcutBindings.FirstOrDefault(item => item.Gesture.Key == key && item.Gesture.KeyModifiers == e.KeyModifiers) is not { } binding ||
+            e.Source is TextBox && selectionCommands.Any(name => ReferenceEquals(FumenContent.Resources[name], binding.Command))) return;
+        e.Handled = true;
+        (e.Source as ILogical)?.FindLogicalAncestorOfType<MenuBase>(true)?.Close();
+        if (e.Key == Key.ImeProcessed && e.Source is TextArea area) Editor.PreeditText.Commit(area);
+        binding.Command.Execute(null);
+    }
+
+    private void ShortcutBeforeControl(object sender, KeyEventArgs e)
+    {
+        // An input method that is composing gets every key, but has no use for Command.
+        if (e.Key == Key.ImeProcessed)
+        {
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Meta)) RunShortcut(e, e.PhysicalKey.ToQwertyKey());
+        }
+        // Avalonia's buttons and lists react to these two whatever the modifiers are.
+        else if (e.Key is Key.Return or Key.Space && e.Source is Button or ComboBox)
+        {
+            RunShortcut(e, e.Key);
+            if ((e.KeyModifiers & ~KeyModifiers.Shift) != 0) e.Handled = true;
+        }
     }
 
     private sealed class EditorCommand(Action execute) : System.Windows.Input.ICommand

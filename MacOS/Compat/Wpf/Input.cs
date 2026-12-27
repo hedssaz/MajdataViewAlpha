@@ -221,6 +221,8 @@ namespace MajdataMac.Compat
             if (down) pressed.Add(e.Key); else pressed.Remove(e.Key);
             // AppKit does not send the release of a key let go while Command is held.
             if (!down && own == KeyModifiers.Meta) pressed.Clear();
+            // Avalonia enters the main menu when Alt is tapped, a Windows habit that takes the focus from the text.
+            if (own == KeyModifiers.Alt) e.Handled = true;
         }
 
         private static void OnPointer(TopLevel top, PointerEventArgs e)
