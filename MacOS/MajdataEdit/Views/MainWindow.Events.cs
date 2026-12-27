@@ -15,8 +15,12 @@ public partial class MainWindow
         FumenContextMenu.KeyDown += (_, e) => RunShortcut(e, e.Key);
         Closing += Window_Closing;
         Loaded += Window_Loaded;
-        EditorRoot.DragEnter += Grid_DragEnter;
-        EditorRoot.Drop += Grid_Drop;
+        // Preview, waveform and tools are not inside EditorRoot.
+        DragDrop.SetAllowDrop(this, true);
+        this.DragEnter += Grid_DragEnter;
+        this.Drop += Grid_Drop;
+        // The text area answers that it takes only text, and macOS then does not deliver the files at all.
+        AddHandler(DragDrop.DragOverEvent, (_, e) => { if (e.DataTransfer.Contains(DataFormat.File)) e.DragEffects = DragDropEffects.Copy; }, handledEventsToo: true);
         SyntaxErrorRow.MouseLeftButtonUp += SyntaxDiagnostics_Click;
         StaticMuriRow.MouseLeftButtonUp += StaticDiagnostics_Click;
         DynamicMuriRow.MouseLeftButtonUp += DynamicDiagnostics_Click;
@@ -29,6 +33,7 @@ public partial class MainWindow
         ToolsMenu.SubmenuOpened += ToolsMenu_Opened;
         MediaTimelinePanel.CloseRequested += MediaTimelinePanel_CloseRequested;
         FumenContent.PreviewKeyDown += FumenContent_OnPreviewKeyDown;
+        AttachPinch();
         FumenContextMenu.Opened += FumenContextMenu_Opened;
         OffsetTextBox.MouseWheel += OffsetTextBox_MouseWheel;
         foreach (var label in new[] { ViewerTouchSpeedCaption, ViewerTouchSpeed, ViewerSpeedCaption, ViewerSpeed })

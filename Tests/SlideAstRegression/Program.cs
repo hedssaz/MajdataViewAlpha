@@ -24,6 +24,7 @@ internal static class Program
         var checks = new (string Name, Action Run)[]
         {
             ("Tap / Hold", CheckBasicNotes),
+            ("Text of every note", NoteTextTests.Run),
             ("Non-C TouchHold", CheckTouchHold),
             ("Same-head Slide branches", CheckSlideBranches),
             ("D-zone / TouchSlide", CheckTouchSlide),

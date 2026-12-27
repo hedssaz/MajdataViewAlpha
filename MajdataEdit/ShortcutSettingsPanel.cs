@@ -48,6 +48,8 @@ internal sealed class ShortcutSettingsPanel : Window
         ("Mirror45Key", "顺时针旋转"), ("MirrorCcw45Key", "逆时针旋转"),
         ("SidebarKey", "显示／隐藏侧栏"), ("MoveCaretUpKey", "光标上移一行"),
         ("MoveCaretDownKey", "光标下移一行"), ("OverwriteKey", "切换覆盖输入"),
+        ("EditorZoomInKey", "编辑文字：放大"), ("EditorZoomOutKey", "编辑文字：缩小"),
+        ("EditorZoomResetKey", "编辑文字：默认字号"),
         ("EditorZoomWheel", "编辑文字：缩放"), ("WaveZoomWheel", "波形图：缩放"),
         ("MediaDeleteKey", "剪辑：删除片段"), ("MediaDeleteAlternateKey", "剪辑：删除片段（备用）"),
         ("MediaCopyKey", "剪辑：复制片段"),

@@ -409,6 +409,7 @@ public partial class MainWindow : Window
         "Chart has syntax errors" or "谱面里有需要处理的语法错误" => L("ChartHasSyntaxErrors"),
         "Charting..." or "正在写谱…" => L("ChartingMessage"),
         "Last action undone" or "已撤销上一步操作" => L("ActionUndone"),
+        "Pause to write notes" => L("PauseToWrite"),
         _ => message ?? string.Empty
     };
 

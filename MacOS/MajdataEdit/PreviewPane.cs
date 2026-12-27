@@ -107,6 +107,7 @@ public partial class MainWindow
             preview = new EmbeddedPreview(AlphaSession.Current!);
             preview.LiveChanged += live => previewNotice!.IsVisible = !live;
             preview.FullScreenAsked += () => MovePreview(false, true);
+            preview.AddHandler(InputElement.PointerPressedEvent, (_, _) => SayPauseFirst(), handledEventsToo: true);
             previewPane!.Children.Insert(0, preview);
         }
         var shown = previewInside || previewFullScreen;
@@ -117,6 +118,15 @@ public partial class MainWindow
         SizePreview();
         Localize(Menu_PreviewPlace, HeaderedSelectingItemsControl.HeaderProperty, previewInside ? "PopOutPreview" : "PopInPreview");
         Menu_RemapViewer.IsVisible = Menu_RemapViewerSeparator.IsVisible = !previewInside;
+    }
+
+    private int saidPauseFirst = -1;
+    // Once for each playback. View does not even report such a click.
+    private void SayPauseFirst()
+    {
+        if (!isPlaying || saidPauseFirst == viewControlGeneration || editorSetting?.EnableVisualChartEditor != true) return;
+        saidPauseFirst = viewControlGeneration;
+        PetStatusClient.Notify("waiting", "Pause to write notes");
     }
 
     #endregion

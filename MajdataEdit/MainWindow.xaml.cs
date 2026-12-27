@@ -92,6 +92,7 @@ public partial class MainWindow : Window
         FumenContent.TextArea.TextView.MouseHover += FumenContentTextView_MouseHover;
         FumenContent.TextArea.TextView.MouseHoverStopped += FumenContentTextView_MouseHoverStopped;
         FumenContent.TextArea.Caret.PositionChanged += FumenContent_SelectionChanged;
+        WatchCaretMoves();
         FumenContent.LostKeyboardFocus += (_, _) => SyntaxCheck();
         FumenContent.Options.AllowToggleOverstrikeMode = false;
         AlphaCommandHints.Attach(FumenContent);
@@ -218,6 +219,7 @@ public partial class MainWindow : Window
         VisualChartEditorCheck.IsChecked = editorSetting?.EnableVisualChartEditor ?? true;
         FollowPlayCheck.IsChecked = editorSetting?.TextFollow ?? true;
         DragPreviewCheck.IsChecked = editorSetting?.DragPreview ?? true;
+        PlaybackFollowCheck.IsChecked = editorSetting?.PlaybackFollow ?? true;
         TraceStartup("ReadEditorSetting done");
 
         chartChangeTimer.Elapsed += ChartChangeTimer_Elapsed;
@@ -457,7 +459,7 @@ public partial class MainWindow : Window
             return;
         if (e.Data.GetDataPresent(DataFormats.FileDrop) &&
             e.Data.GetData(DataFormats.FileDrop) is string[] files &&
-            files.Any(path => MediaTimelineEditor.CanImportFile(path) || Directory.Exists(path)))
+            files.Any(path => MediaTimelineEditor.CanImportFile(path) || Directory.Exists(path) || DroppedCharts.IsChart(path)))
         {
             e.Effects = DragDropEffects.Copy;
             return;
@@ -785,12 +787,9 @@ public partial class MainWindow : Window
 
     private void FumenContent_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        var previousSize = FumenContent.FontSize;
         if (!fumenEditor.ZoomWithWheel(e.Delta, Keyboard.Modifiers, editorSetting.EditorZoomWheel)) return;
         e.Handled = true;
-        if (FumenContent.FontSize == previousSize) return;
-        editorSetting.FontSize = (float)FumenContent.FontSize;
-        SaveEditorSetting();
+        SaveEditorFontSize();
     }
 
     private async void MuriCheck_MenuItem_Click(object? sender, RoutedEventArgs e)
@@ -1442,6 +1441,7 @@ public partial class MainWindow : Window
     private void FollowPlayCheck_Click(object sender, RoutedEventArgs e)
     {
         if (editorSetting != null) { editorSetting.TextFollow = FollowPlayCheck.IsChecked == true; SaveEditorSetting(); }
+        DrawWave();
         FumenContent.Focus();
     }
 
@@ -1549,6 +1549,14 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (ZoomWithKey(e))
+        {
+            e.Handled = true;
+            return;
+        }
+
+        FollowCaretKey(e);
+
         // Toggle overwrite mode when Insert is pressed without modifiers.
         if (ShortcutMatches(e, editorSetting?.OverwriteKey))
         {
@@ -1563,16 +1571,14 @@ public partial class MainWindow : Window
 
     private void WaveViewZoomIn_Click(object sender, RoutedEventArgs e)
     {
-        if (deltatime > 1)
-            deltatime -= 1;
+        deltatime = Math.Max(1, deltatime - 1);
         DrawWave();
         FumenContent.Focus();
     }
 
     private void WaveViewZoomOut_Click(object sender, RoutedEventArgs e)
     {
-        if (deltatime < 10)
-            deltatime += 1;
+        deltatime = Math.Min(10, deltatime + 1);
         DrawWave();
         FumenContent.Focus();
     }

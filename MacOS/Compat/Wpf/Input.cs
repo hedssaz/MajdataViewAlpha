@@ -36,6 +36,7 @@ namespace System.Windows.Input
     public static class Mouse
     {
         public static readonly RoutedEvent MouseDownEvent = InputElement.PointerPressedEvent;
+        public static readonly RoutedEvent MouseUpEvent = InputElement.PointerReleasedEvent;
         internal static PointerPressedEventArgs? LastPress => InputTracker.LastPress;
         public static MouseButtonState LeftButton => InputTracker.LeftPressed ? MouseButtonState.Pressed : MouseButtonState.Released;
         public static IInputElement? Captured => InputTracker.Pointer?.Pointer.Captured;

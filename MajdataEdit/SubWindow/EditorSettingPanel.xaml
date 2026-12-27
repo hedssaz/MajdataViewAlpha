@@ -134,6 +134,12 @@
         <Label Grid.Row="11" Grid.Column="0" Content="{lex:Loc Key=StarSpeed}" />
         <TextBox x:Name="StarSpeed" Grid.Row="11" Grid.Column="1" Text="0.0" LostKeyboardFocus="SpeedTextBox_LostKeyboardFocus" />
 
+        <Label Grid.Row="12" Grid.Column="0" Content="{lex:Loc Key=FollowEffect}" />
+        <ComboBox x:Name="FollowEffect" Grid.Row="12" Grid.Column="1">
+            <ComboBoxItem Content="{lex:Loc Key=FollowEffectFill}" />
+            <ComboBoxItem Content="{lex:Loc Key=FollowEffectCaret}" />
+        </ComboBox>
+
         <Label Grid.Row="13" Grid.Column="0" Content="{lex:Loc Key=BackgroundFitMode}" />
         <ComboBox x:Name="BackgroundFitMode" Grid.Row="13" Grid.Column="1">
             <ComboBoxItem Content="{lex:Loc Key=BackgroundFitHeight}" />

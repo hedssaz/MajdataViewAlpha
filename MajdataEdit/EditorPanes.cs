@@ -389,7 +389,7 @@ public partial class MainWindow
         var footer = new StackPanel { Name = "EditorFooter", ClipToBounds = true };
         footer.SetResourceReference(BackgroundProperty, "WindowBackground");
         var options = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 2, 10, 0), RenderTransform = new TranslateTransform(0, 4) };
-        foreach (var box in new[] { VisualChartEditorCheck, DragPreviewCheck, FollowPlayCheck, WordWrapCheck, PausedJudgeAreasCheck })
+        foreach (var box in new[] { VisualChartEditorCheck, DragPreviewCheck, FollowPlayCheck, PlaybackFollowCheck, WordWrapCheck, PausedJudgeAreasCheck })
         {
             editor.Children.Remove(box); box.Width = double.NaN; box.Height = 20;
             box.FontSize = 12; box.VerticalContentAlignment = VerticalAlignment.Center;
@@ -861,25 +861,16 @@ public partial class MainWindow
     private bool WaveLanesVisible => bottomPaneVisible && waveformPane?.Visibility == Visibility.Visible && MusicWave.ActualHeight >= 145;
 
     private bool CanEditWaveNotes => WaveLanesVisible && editorSetting?.EnableVisualChartEditor == true &&
-        !isLoading && lastEditorState == EditorControlMethod.Stop && HasLoadedChartDocument();
+        AcceptsNotes && HasLoadedChartDocument();
 
     private bool TryInsertWaveNote(Point point)
     {
         if (!CanEditWaveNotes) return false;
-        var source = GetRawFumenText();
-        if (chartParsePending) SimaiProcess.Serialize(source, GetRawFumenPosition());
         var viewport = CreateWaveViewport(GetTimelinePosition(), (int)Math.Round(MusicWave.ActualWidth));
-        var at = viewport.StartTime + point.X / MusicWave.ActualWidth * viewport.Duration;
-        var slotEnd = GetTimingSlotBounds(source, (int)GetRawFumenPosition()).End;
-        var stream = SimaiProcess.waveTimingList.FirstOrDefault(item => item.sourcePosition == slotEnd)?.streamIndex ?? 0;
-        var timing = SimaiProcess.waveTimingList.Where(item => viewport.Contains(item.time))
-            .OrderBy(item => Math.Abs(item.time - at))
-            .ThenBy(item => item.streamIndex == stream ? 0 : 1).FirstOrDefault();
-        if (timing == null) return false;
+        if (NearestSlot(viewport.StartTime + point.X / MusicWave.ActualWidth * viewport.Duration) is not { } timing ||
+            !viewport.Contains(timing.time)) return false;
         var position = Math.Clamp((int)Math.Round((point.Y - 8d) * 8d / (MusicWave.ActualHeight - 25d)), 1, 8);
-        followingTimelineCaret = true;
-        try { fumenEditor.Select(timing.sourcePosition, 0); }
-        finally { followingTimelineCaret = false; }
+        SelectSlot(timing);
         InsertVisualNote(new VisualEditMessage { note = position.ToString(), action = "note" }, atExistingSlot: true);
         return true;
     }

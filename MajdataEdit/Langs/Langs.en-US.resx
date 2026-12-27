@@ -665,6 +665,13 @@ Click OK to start render.</value>
   <data name="IntroBackground" xml:space="preserve"><value>Opening cover background</value></data>
   <data name="EditorFont" xml:space="preserve"><value>Editor font</value></data>
   <data name="EditorFontSize" xml:space="preserve"><value>Editor font size</value></data>
+  <data name="FollowEffect" xml:space="preserve"><value>Follow effect</value></data>
+  <data name="FollowEffectFill" xml:space="preserve"><value>Colour the notes</value></data>
+  <data name="FollowEffectCaret" xml:space="preserve"><value>Caret only</value></data>
+  <data name="PlaybackFollow" xml:space="preserve"><value>PlaybackFollow</value></data>
+  <data name="EditorZoomIn" xml:space="preserve"><value>Larger Text</value></data>
+  <data name="EditorZoomOut" xml:space="preserve"><value>Smaller Text</value></data>
+  <data name="EditorZoomReset" xml:space="preserve"><value>Default Text Size</value></data>
   <data name="ViewDisplayFont" xml:space="preserve"><value>Player font</value></data>
   <data name="EnableVisualChartEditor" xml:space="preserve"><value>Click View to create notes</value></data>
   <data name="SongInfoCard" xml:space="preserve"><value>Song information card</value></data>

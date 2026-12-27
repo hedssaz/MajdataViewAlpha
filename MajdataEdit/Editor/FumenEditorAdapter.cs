@@ -1,5 +1,6 @@
 using ICSharpCode.AvalonEdit;
 using ICSharpCode.AvalonEdit.Document;
+using ICSharpCode.AvalonEdit.Rendering;
 using System.Windows.Input;
 
 namespace MajdataEdit.Editor;
@@ -41,11 +42,31 @@ internal sealed class FumenEditorAdapter
         return true;
     }
 
+    internal const float SmallestFontSize = 8, LargestFontSize = 40;
+
+    // Keeps the caret's line where it is, or the first visible one when the caret is out of sight.
+    internal void SetFontSize(double size)
+    {
+        size = Math.Clamp(size, SmallestFontSize, LargestFontSize);
+        if (size == editor.FontSize) return;
+        var view = editor.TextArea.TextView;
+        var line = editor.TextArea.Caret.Line;
+        var place = view.GetVisualTopByDocumentLine(line) - view.ScrollOffset.Y;
+        if (place < 0 || place >= view.ActualHeight)
+        {
+            line = view.GetDocumentLineByVisualTop(view.ScrollOffset.Y).LineNumber;
+            place = view.GetVisualTopByDocumentLine(line) - view.ScrollOffset.Y;
+        }
+        editor.FontSize = size;
+        editor.UpdateLayout();
+        editor.ScrollToVerticalOffset(Math.Max(0, view.GetVisualTopByDocumentLine(line) - place));
+    }
+
     internal bool ZoomWithWheel(int delta, ModifierKeys modifiers, string gesture = "Ctrl+Wheel")
     {
         if (!MainWindow.WheelShortcutMatches(modifiers, gesture) || delta == 0)
             return false;
-        editor.FontSize = Math.Clamp(editor.FontSize + delta / 120d, 8d, 32d);
+        SetFontSize(editor.FontSize + delta / 120d);
         return true;
     }
 
@@ -136,6 +157,27 @@ internal sealed class FumenEditorAdapter
         editor.CaretOffset = offset;
         editor.ScrollTo(line, offset - documentLine.Offset + 1);
         editor.TextArea.Caret.BringCaretToView();
+    }
+
+    // Moves the caret with the playback. The view stays as it is until the slot leaves its middle, and then moves far
+    // enough to rest again for a while.
+    public void Follow(int line, int column, int length)
+    {
+        if (line >= editor.Document.LineCount) return;
+        var documentLine = editor.Document.GetLineByNumber(line + 1);
+        column = Math.Clamp(column, 0, documentLine.Length);
+        editor.Select(documentLine.Offset + column, 0);
+        editor.CaretOffset = documentLine.Offset + column;
+
+        var view = editor.TextArea.TextView;
+        var start = view.GetVisualPosition(new TextViewPosition(line + 1, column + 1), VisualYPosition.LineTop);
+        var end = view.GetVisualPosition(new TextViewPosition(line + 1, Math.Min(column + length, documentLine.Length) + 1), VisualYPosition.LineBottom);
+        var (width, height) = (view.ActualWidth, view.ActualHeight);
+        if (start.Y - view.ScrollOffset.Y < height * .15 || end.Y - view.ScrollOffset.Y > height * .75)
+            editor.ScrollToVerticalOffset(Math.Max(0, start.Y - height * .3));
+        var margin = view.WideSpaceWidth * 4;
+        if (!editor.WordWrap && (start.X - view.ScrollOffset.X < margin || end.X - view.ScrollOffset.X > width - margin))
+            editor.ScrollToHorizontalOffset(end.X < width - margin ? 0 : Math.Max(0, start.X - width * .15));
     }
 
     public int FindNext(string text)

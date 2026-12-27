@@ -657,6 +657,13 @@
   <data name="IntroBackground" xml:space="preserve"><value>开头封面背景</value></data>
   <data name="EditorFont" xml:space="preserve"><value>编辑器字体</value></data>
   <data name="EditorFontSize" xml:space="preserve"><value>编辑器字号</value></data>
+  <data name="FollowEffect" xml:space="preserve"><value>跟随效果</value></data>
+  <data name="FollowEffectFill" xml:space="preserve"><value>逐字填色</value></data>
+  <data name="FollowEffectCaret" xml:space="preserve"><value>仅光标</value></data>
+  <data name="PlaybackFollow" xml:space="preserve"><value>播放跟随</value></data>
+  <data name="EditorZoomIn" xml:space="preserve"><value>放大文字</value></data>
+  <data name="EditorZoomOut" xml:space="preserve"><value>缩小文字</value></data>
+  <data name="EditorZoomReset" xml:space="preserve"><value>默认字号</value></data>
   <data name="ViewDisplayFont" xml:space="preserve"><value>播放器字体</value></data>
   <data name="EnableVisualChartEditor" xml:space="preserve"><value>点击生成音符</value></data>
   <data name="SongInfoCard" xml:space="preserve"><value>歌曲信息卡片</value></data>

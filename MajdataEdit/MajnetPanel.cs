@@ -275,7 +275,7 @@ internal sealed class MajnetPanel : Window
             downloadProgress.IsIndeterminate = false; downloadProgress.Value = 100;
             if (completed > 0 && !closed) OpenUrl(root);
         }
-        catch (OperationCanceledException) { if (!closed) status.Text = $"已取消，保留 {completed} 个完整下载。"; }
+        catch (OperationCanceledException) { if (!closed) status.Text = $"已取消，保留 {completed} 个完整下载。"; downloadProgress.Value = 0; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         { if (!closed) status.Text = "下载失败：" + ex.Message; }
         finally

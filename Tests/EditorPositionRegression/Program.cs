@@ -18,7 +18,7 @@ internal static class Program
                 !adapter.ZoomWithWheel(-120, System.Windows.Input.ModifierKeys.Control) || editor.FontSize != 16)
                 throw new Exception("Ctrl+wheel must zoom in and out");
             adapter.ZoomWithWheel(12000, System.Windows.Input.ModifierKeys.Control);
-            if (editor.FontSize != 32) throw new Exception("Editor zoom upper bound");
+            if (editor.FontSize != 40) throw new Exception("Editor zoom upper bound");
             adapter.ZoomWithWheel(-12000, System.Windows.Input.ModifierKeys.Control);
             if (editor.FontSize != 8 || editor.SelectionStart != 4 || editor.SelectionLength != 3 ||
                 editor.Text != "{4}1,2," || editor.Document.UndoStack.CanUndo)

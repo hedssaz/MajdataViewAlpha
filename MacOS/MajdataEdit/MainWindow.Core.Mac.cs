@@ -70,6 +70,7 @@ public partial class MainWindow
             return;
         }
         QueueNoteMonitorRefresh();
+        ShowKaraoke();
         if (waveRaws[0] == null) return;
         // The renderer calls DrawWaveCore at most once per display refresh, however often this runs.
         MusicWave.Source ??= WaveBitmap ??= new MajdataMac.WaveSurface(MeasureWave, DrawWaveCore);

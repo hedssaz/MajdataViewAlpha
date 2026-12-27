@@ -211,6 +211,12 @@ public partial class MainWindow : Window
     private void SeekTextFromTime()
     {
         var time = GetTimelinePosition();
+        // The slot that a note written while paused goes to.
+        if (pausePending || lastEditorState == EditorControlMethod.Pause)
+        {
+            if (NearestSlot(time) is { } nearest) SelectSlot(nearest);
+            return;
+        }
         var timingList = SimaiProcess.timinglist;
         if (timingList.Count == 0) return;
         // Follow the next slot, including empty slots, rather than whichever
@@ -231,12 +237,30 @@ public partial class MainWindow : Window
         finally { followingTimelineCaret = false; }
     }
 
+    // Of two slots at the same distance the one in the caret's note stream, then the earlier one.
+    private SimaiTimingPoint? NearestSlot(double time)
+    {
+        var source = GetRawFumenText();
+        if (chartParsePending) SimaiProcess.Serialize(source, GetRawFumenPosition());
+        var slotEnd = GetTimingSlotBounds(source, (int)GetRawFumenPosition()).End;
+        var stream = SimaiProcess.waveTimingList.FirstOrDefault(item => item.sourcePosition == slotEnd)?.streamIndex ?? 0;
+        return SimaiProcess.waveTimingList.MinBy(item => (Math.Round(Math.Abs(item.time - time), 6), item.streamIndex == stream ? 0 : 1, item.time));
+    }
+
+    private void SelectSlot(SimaiTimingPoint slot)
+    {
+        followingTimelineCaret = true;
+        try { fumenEditor.Select(slot.sourcePosition, 0); }
+        finally { followingTimelineCaret = false; }
+        ghostCusorPositionTime = (float)slot.time;
+    }
+
     private void SeekTextFromIndex(int noteGroupIndex)
     {
         if (SimaiProcess.notelist.Count > noteGroupIndex + 1 && noteGroupIndex >= 0)
         {
             var theNote = SimaiProcess.notelist[noteGroupIndex];
-            fumenEditor.SelectLineColumn(theNote.rawTextPositionY, theNote.rawTextPositionX);
+            fumenEditor.Follow(theNote.rawTextPositionY, theNote.rawTextPositionX, theNote.notesContent.Length);
         }
     }
 
@@ -1211,7 +1235,7 @@ public partial class MainWindow : Window
             10 => LoadBundledEditorFont("Allerta-Regular.ttf", "Allerta", "Segoe UI"),
             _ => new System.Windows.Media.FontFamily("Cascadia Mono, JetBrains Mono, Cascadia Code, Consolas")
         };
-        FumenContent.FontSize = Math.Clamp(editorSetting.FontSize, 8f, 32f);
+        FumenContent.FontSize = Math.Clamp(editorSetting.FontSize, FumenEditorAdapter.SmallestFontSize, FumenEditorAdapter.LargestFontSize);
         if (!string.IsNullOrWhiteSpace(editorSetting.EditorFontFile))
             FumenContent.FontFamily = MajdataEdit.Editor.FontLibrary.Load(editorSetting.EditorFontFile).Family;
         FumenContent.FontFamily = WrappedLineSpacing.CreateFont(FumenContent.FontFamily);
@@ -1816,6 +1840,7 @@ public partial class MainWindow : Window
             try
             {
                 QueueNoteMonitorRefresh();
+                ShowKaraoke();
                 DrawWaveCore();
             }
             finally
@@ -2148,6 +2173,11 @@ public partial class MainWindow : Window
                 var x2 = viewport.TimeToX(ghostCusorPositionTime);
                 PointF[] tranglePoints2 = { new(x2 - 2, 0), new(x2 + 2, 0), new(x2, 3.46f) };
                 graphics.DrawPolygon(ghostPen, tranglePoints2);
+                if (lastEditorState == EditorControlMethod.Pause && !isPlaying)
+                {
+                    using var slotPen = new Pen(Color.FromArgb(200, Color.Orange), 2);
+                    graphics.DrawLine(slotPen, x2, 6f, x2, height - 18f);
+                }
             }
 
             DrawMediaTrimMarker(graphics, SimaiProcess.mediaTrimStart, "START", Color.DeepSkyBlue,
@@ -2866,7 +2896,7 @@ public partial class MainWindow : Window
 
         if (string.Equals(message.action, "undo", StringComparison.OrdinalIgnoreCase))
         {
-            if (!isLoading && lastEditorState == EditorControlMethod.Stop)
+            if (AcceptsNotes)
             {
                 if (fumenEditor.Undo())
                 {
@@ -2881,14 +2911,29 @@ public partial class MainWindow : Window
         InsertVisualNote(message);
     }
 
+    private bool AcceptsNotes => !isLoading && !isPlaying && !pausePending &&
+        lastEditorState is EditorControlMethod.Stop or EditorControlMethod.Pause;
+
     private void InsertVisualNote(VisualEditMessage message, bool atExistingSlot = false)
     {
-        var note = message.note;
-        if (isLoading || lastEditorState != EditorControlMethod.Stop || string.IsNullOrWhiteSpace(note))
+        if (!AcceptsNotes || string.IsNullOrWhiteSpace(message.note))
         {
-            LogVisualEdit($"insert skipped: isLoading={isLoading} state={lastEditorState} note='{note}'");
+            LogVisualEdit($"insert skipped: isLoading={isLoading} state={lastEditorState} note='{message.note}'");
             return;
         }
+        // While paused the caret marks a slot of the chart, not the place for a new one.
+        var paused = lastEditorState == EditorControlMethod.Pause;
+        WriteVisualNote(message, atExistingSlot || paused);
+        if (!paused) return;
+        // The new note is at the judgement line then, and the next click finds the same slot.
+        SetTimelinePosition(GetCaretTimingTime());
+        QueueNotePreview();
+        DrawWave();
+    }
+
+    private void WriteVisualNote(VisualEditMessage message, bool atExistingSlot)
+    {
+        var note = message.note;
         note = note.Trim().Trim('/');
         if (note.Length == 0)
             return;
@@ -3847,6 +3892,9 @@ public partial class MainWindow : Window
                             try { await previewDrain; }
                             catch { }
                         }
+                        // Play may come before the preview of a new position has gone out.
+                        if (resumePreview && !pausedTimelinePreviewActive && !sendRequestRun(DateTime.Now, playMethod,
+                            (float)playStartTime, controlGeneration: playGeneration, timelinePreview: true)) return false;
                         if (resumePreview && !sendRequestContinue(DateTime.Now,
                             controlGeneration: playGeneration, resumeFromTimelinePreview: true,
                             deferPlaybackStart: true)) return false;
@@ -4545,6 +4593,7 @@ public partial class MainWindow : Window
         if (isPlaying && playMethod == PlayMethod.Normal)
         {
             TogglePause();
+            if (FollowPlayCheck.IsChecked == true) SeekTextFromTime();
             return;
         }
         TogglePlay(playMethod);

@@ -10,7 +10,7 @@
     FontFamily="{DynamicResource UiFontFamily}" FontSize="13"
     WindowStartupLocation="CenterScreen">
 
-    <Grid x:Name="EditorRoot" Background="{DynamicResource WindowBackground}" Margin="0" DragDrop.AllowDrop="True">
+    <Grid x:Name="EditorRoot" Background="{DynamicResource WindowBackground}" Margin="0">
         <Grid.RowDefinitions>
             <RowDefinition Height="0*"/>
             <RowDefinition Height="501*"/>
@@ -105,6 +105,10 @@
                 <MenuItem Header="Edit 设置" Click="MenuItem_EditorSetting_Click" />
                 <MenuItem Header="View 设置" Click="MenuItem_ViewSetting_Click" />
                 <MenuItem Header="快捷键设置" Click="ShortcutSettings_Click" />
+                <Separator />
+                <MenuItem Header="{lex:Loc EditorZoomIn}" Click="EditorZoomIn_Click" />
+                <MenuItem Header="{lex:Loc EditorZoomOut}" Click="EditorZoomOut_Click" />
+                <MenuItem Header="{lex:Loc EditorZoomReset}" Click="EditorZoomReset_Click" />
                 <Separator />
                 <MenuItem x:Name="Menu_PreviewPlace" Click="PreviewPlace_Click" />
             </MenuItem>
@@ -220,6 +224,8 @@
                   HorizontalAlignment="Left" Height="21" Margin="6,0,0,151" VerticalAlignment="Bottom" Width="100"
                   Foreground="{DynamicResource ButtonForeground}" Background="{DynamicResource ButtonsBackground}"
                   Click="DragPreviewCheck_Click" Theme="{DynamicResource DarkCheck}" Grid.Row="1" Grid.Column="1" />
+        <CheckBox x:Name="PlaybackFollowCheck" Content="{lex:Loc PlaybackFollow}" IsChecked="True" Click="PlaybackFollowCheck_Click"
+                  Foreground="{DynamicResource ButtonForeground}" Theme="{DynamicResource DarkCheck}" />
         <CheckBox x:Name="WordWrapCheck" Content="自动换行" Click="WordWrapCheck_Click"
                   Foreground="{DynamicResource ButtonForeground}" Theme="{DynamicResource DarkCheck}" />
         <CheckBox x:Name="PausedJudgeAreasCheck" Content="暂停判定区" IsChecked="True" Click="PausedJudgeAreasCheck_Click"

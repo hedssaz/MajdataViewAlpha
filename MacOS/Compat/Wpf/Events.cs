@@ -189,9 +189,13 @@ namespace MajdataMac.Compat
             // AddHandler(Mouse.MouseDownEvent, handler, true)
             public void AddHandler(RoutedEvent routed, MouseButtonEventHandler handler, bool handledEventsToo)
             {
-                if (routed != InputElement.PointerPressedEvent) throw new NotSupportedException(routed.Name);
-                Attach(element, InputElement.PointerPressedEvent, Bubble, (sender, e) =>
-                    handler(sender!, new MouseButtonEventArgs(e, Changed(e.Properties.PointerUpdateKind), e.ClickCount)), false, handledEventsToo);
+                if (routed == InputElement.PointerPressedEvent)
+                    Attach(element, InputElement.PointerPressedEvent, Bubble, (sender, e) =>
+                        handler(sender!, new MouseButtonEventArgs(e, Changed(e.Properties.PointerUpdateKind), e.ClickCount)), false, handledEventsToo);
+                else if (routed == InputElement.PointerReleasedEvent)
+                    Attach(element, InputElement.PointerReleasedEvent, Bubble, (sender, e) =>
+                        handler(sender!, new MouseButtonEventArgs(e, Changed(e.Properties.PointerUpdateKind), 1)), false, handledEventsToo);
+                else throw new NotSupportedException(routed.Name);
             }
             public EventHook<MouseButtonEventHandler> PreviewMouseUp { get => Released(element, Tunnel, null); set { } }
             public EventHook<MouseButtonEventHandler> PreviewMouseLeftButtonUp { get => Released(element, Tunnel, MouseButton.Left); set { } }

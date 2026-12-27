@@ -396,6 +396,8 @@ public class EditorSetting
     public int FontPresetVersion = 1;
     public bool EnableVisualChartEditor = true;
     public bool TextFollow = true;
+    public int TextFollowEffect; // 0 = colour the notes (default), 1 = caret only
+    public bool PlaybackFollow = true;
     public int QuickControlDefaultsVersion = 1;
     public bool EditorLightTheme = false;
     public string EditorTheme = ThemeManager.DefaultTheme;
@@ -440,6 +442,9 @@ public class EditorSetting
 #else
     public string OverwriteKey = "Insert";
 #endif
+    public string EditorZoomInKey = "Ctrl+OemPlus";
+    public string EditorZoomOutKey = "Ctrl+OemMinus";
+    public string EditorZoomResetKey = "Ctrl+0";
     public string EditorZoomWheel = "Ctrl+Wheel";
     public string WaveZoomWheel = "Ctrl+Wheel";
     public string MediaDeleteKey = "Delete";

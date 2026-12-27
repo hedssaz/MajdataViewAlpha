@@ -61,6 +61,9 @@
     <Compile Include="../../MajdataEdit/SimaiProcess.cs" />
     <Compile Include="../../MajdataEdit/SimaiProcess.NoteTransitions.cs" />
     <Compile Include="../../MajdataEdit/SubWindow/MuriDetector.cs" />
+    <Compile Include="../../MajdataEdit/Editor/NoteTextRanges.cs" />
+    <Compile Include="../../MajdataEdit/Editor/KaraokeTimeline.cs" />
+    <Compile Include="NoteTextTests.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Stubs.cs" />
   </ItemGroup>

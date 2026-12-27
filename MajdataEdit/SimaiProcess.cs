@@ -70,6 +70,8 @@ internal static partial class SimaiProcess
     public static List<BeatDisplayPoint> beatDisplayTable = new();
     public static double? mediaTrimStart;
     public static double? mediaTrimEnd;
+    // The text that the notes above were read from.
+    internal static string parsedText = "";
 
     /// <summary>
     ///     Reset all the data in the static class.
@@ -384,6 +386,7 @@ internal static partial class SimaiProcess
     /// <returns>the song time at the position</returns>
     public static double Serialize(string text, long position = 0)
     {
+        parsedText = text;
         text = StripBlockComments(text);
         // Only an authored comma completes a note slot, including the last slot.
         var _notelist = new List<SimaiTimingPoint>();
@@ -1551,7 +1554,7 @@ internal static partial class SimaiProcess
         return AlphaCommandGrammar.TryValidate(token, 120f, out message);
     }
 
-    private static bool NamesKnownAlphaCommand(string token)
+    internal static bool NamesKnownAlphaCommand(string token)
     {
         if (string.IsNullOrWhiteSpace(token))
             return false;
