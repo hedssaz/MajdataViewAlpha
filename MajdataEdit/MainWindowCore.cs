@@ -1056,7 +1056,7 @@ public partial class MainWindow : Window
         if (!File.Exists(editorSettingFilename)) CreateEditorSetting();
         var json = File.ReadAllText(editorSettingFilename);
         var storedSettings = JObject.Parse(json);
-        editorSetting = JsonConvert.DeserializeObject<EditorSetting>(json)!;
+        editorSetting = EditorSetting.Read(json);
 #if MACOS
         ReplaceWindowsShortcuts(editorSetting);
 #endif
@@ -1145,7 +1145,7 @@ public partial class MainWindow : Window
     {
         var sharedPath = Path.Combine(MajdataCore.AlphaSession.DataFolder(AppContext.BaseDirectory), "EditorSetting.json");
         if (File.Exists(sharedPath))
-            CopyVolumeDefaults(JsonConvert.DeserializeObject<EditorSetting>(File.ReadAllText(sharedPath))!, editorSetting!);
+            CopyVolumeDefaults(EditorSetting.Read(File.ReadAllText(sharedPath)), editorSetting!);
         var json = JsonConvert.SerializeObject(editorSetting, Formatting.Indented);
         File.WriteAllText(editorSettingFilename, json);
         // New independent sessions inherit the latest editor preferences.
@@ -1167,7 +1167,7 @@ public partial class MainWindow : Window
     internal void ReadSharedVolume()
     {
         var path = Path.Combine(MajdataCore.AlphaSession.DataFolder(AppContext.BaseDirectory), "EditorSetting.json");
-        var volume = File.Exists(path) ? JsonConvert.DeserializeObject<EditorSetting>(File.ReadAllText(path))! : editorSetting!;
+        var volume = File.Exists(path) ? EditorSetting.Read(File.ReadAllText(path)) : editorSetting!;
         Bass.BASS_ChannelSetAttribute(bgmStream, BASSAttribute.BASS_ATTRIB_VOL, volume.Default_BGM_Level);
         Bass.BASS_ChannelSetAttribute(trackStartStream, BASSAttribute.BASS_ATTRIB_VOL, volume.Default_BGM_Level);
         Bass.BASS_ChannelSetAttribute(allperfectStream, BASSAttribute.BASS_ATTRIB_VOL, volume.Default_BGM_Level);
@@ -2896,6 +2896,12 @@ public partial class MainWindow : Window
     private void HandleVisualEditMessage(VisualEditMessage message)
     {
         if (editorSetting?.EnableVisualChartEditor != true) return;
+        // View shows a song of the list, not the open chart.
+        if (chartQueueStop != null)
+        {
+            PetStatusClient.Notify("waiting", "Stop the chart list to write notes");
+            return;
+        }
         if (!HasLoadedChartDocument())
         {
             LogVisualEdit("request skipped: no chart is open");
@@ -4374,68 +4380,40 @@ public partial class MainWindow : Window
         //soundEffectTimer.Stop();
         waveStopMonitorTimer.Stop();
         visualEffectRefreshTimer.Stop();
-        SendControlOrdered(generation, sendRequestPause);
+        SendPauseOrdered(generation);
         DrawWave();
     }
 
-    /// <summary>
-    /// Sends Pause or Stop after the pending playback request unless superseded.
-    /// </summary>
-    private void SendControlOrdered(int generation, Func<bool> send)
+    // Both go out after the requests before them, unless something newer has taken their place.
+    private void SendPauseOrdered(int generation) =>
+        SendOrdered(generation, EditorControlMethod.Pause, FinishPause, pendingPlaySend);
+
+    private void SendStopOrdered(int generation) =>
+        SendOrdered(generation, EditorControlMethod.Stop, sent => FinishStop(sent), pendingPlaySend, pendingNotePreviewSend);
+
+    private void SendOrdered(int generation, EditorControlMethod control, Action<bool> finish, params Task?[] before)
     {
-        var pending = pendingPlaySend;
-        if (pending == null || pending.IsCompleted)
+        var earlier = before.OfType<Task>().Where(task => !task.IsCompleted).ToArray();
+        if (earlier.Length > 0)
         {
-            send();
+            Task.WhenAll(earlier).ContinueWith(_ => Dispatcher.BeginInvoke(() =>
+            {
+                if (generation == viewControlGeneration) SendOrdered(generation, control, finish);
+            }), TaskScheduler.Default);
             return;
         }
-
-        Task.Run(() =>
+        // View normally answers within a few milliseconds, and the state is up to date when this returns.
+        // The editor does not wait for one that hangs.
+        var request = Task.Run(() => SendControl(control));
+        if (request.Wait(300))
         {
-            try
-            {
-                pending.GetAwaiter().GetResult();
-            }
-            catch
-            {
-                // A failed predecessor must not suppress the latest control request.
-            }
-            Dispatcher.Invoke(() =>
-            {
-                if (generation == viewControlGeneration)
-                    send();
-            });
-        });
-    }
-
-    private void SendStopOrdered(int generation)
-    {
-        var play = pendingPlaySend;
-        var preview = pendingNotePreviewSend;
-        if ((play == null || play.IsCompleted) &&
-            (preview == null || preview.IsCompleted))
-        {
-            sendRequestStop();
+            finish(request.Result);
             return;
         }
-
-        Task.Run(() =>
+        request.ContinueWith(sent => Dispatcher.BeginInvoke(() =>
         {
-            try
-            {
-                play?.GetAwaiter().GetResult();
-                preview?.GetAwaiter().GetResult();
-            }
-            catch
-            {
-                // Stop is the final barrier and must still be delivered.
-            }
-            Dispatcher.Invoke(() =>
-            {
-                if (generation == viewControlGeneration)
-                    sendRequestStop();
-            });
-        });
+            if (generation == viewControlGeneration) finish(sent.Result);
+        }), TaskScheduler.Default);
     }
 
     private void ToggleStop() => StopPlayback(false);
@@ -4666,15 +4644,15 @@ public partial class MainWindow : Window
         MessageBox.Show(WebControl.LastError ?? GetLocalizedString("PortClear"));
     }
 
-    private bool sendRequestStop()
+    private static bool SendControl(EditorControlMethod control) =>
+        WebControl.RequestPOST(MajdataCore.AlphaSession.ViewEndpoint,
+            JsonConvert.SerializeObject(new EditRequestjson { control = control }), WebControl.ControlTimeout) != "ERROR";
+
+    private bool sendRequestStop() => FinishStop(SendControl(EditorControlMethod.Stop));
+
+    private bool FinishStop(bool sent)
     {
-        var requestStop = new EditRequestjson
-        {
-            control = EditorControlMethod.Stop
-        };
-        var json = JsonConvert.SerializeObject(requestStop);
-        var response = WebControl.RequestPOST(MajdataCore.AlphaSession.ViewEndpoint, json);
-        if (response == "ERROR")
+        if (!sent)
         {
             pausePending = false;
             stopPending = false;
@@ -4694,19 +4672,13 @@ public partial class MainWindow : Window
         return true;
     }
 
-    private bool sendRequestPause()
+    private void FinishPause(bool sent)
     {
-        var requestStop = new EditRequestjson
-        {
-            control = EditorControlMethod.Pause
-        };
-        var json = JsonConvert.SerializeObject(requestStop);
-        var response = WebControl.RequestPOST(MajdataCore.AlphaSession.ViewEndpoint, json);
-        if (response == "ERROR")
+        if (!sent)
         {
             pausePending = false;
             ReportViewUnreachable();
-            return false;
+            return;
         }
 
         RefreshViewDropMarks();
@@ -4714,7 +4686,6 @@ public partial class MainWindow : Window
         pausePending = false;
         if (pausedTimelinePreviewRequested)
             QueueNotePreview();
-        return true;
     }
 
     private bool sendRequestTimelineSeek(float time)
@@ -4727,7 +4698,7 @@ public partial class MainWindow : Window
         };
         var response = WebControl.RequestPOST(
             MajdataCore.AlphaSession.ViewEndpoint,
-            JsonConvert.SerializeObject(request));
+            JsonConvert.SerializeObject(request), WebControl.ControlTimeout);
         return response != "ERROR";
     }
 

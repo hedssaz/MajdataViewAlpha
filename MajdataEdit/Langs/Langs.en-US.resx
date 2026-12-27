@@ -626,6 +626,8 @@ Click OK to start render.</value>
   <data name="RecordPreparingElapsed" xml:space="preserve"><value>{0}: preparing (reloading the chart / starting the encoder)… {1:0}s</value></data>
   <data name="RecordProgress" xml:space="preserve"><value>{0}: recording… {1:0}s elapsed, {2:0.0} MB written</value></data>
   <data name="RecordCancelled" xml:space="preserve"><value>Cancelled. The unfinished file was removed.</value></data>
+  <data name="ViewNotResponding" xml:space="preserve"><value>The preview does not respond. Your chart is not affected.</value></data>
+  <data name="RecordViewQuit" xml:space="preserve"><value>The preview has quit. The export was stopped.</value></data>
   <data name="RecordTimeout" xml:space="preserve"><value>Timed out waiting for {0}; recording stopped. Check the error shown in View.</value></data>
   <data name="RecordAllLayersDone" xml:space="preserve"><value>All {0} layers were recorded to the chart folder (out_layer.mp4).</value></data>
   <data name="RecordDone" xml:space="preserve"><value>Recording complete. The file is {0} in the chart folder.</value></data>

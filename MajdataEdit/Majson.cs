@@ -342,6 +342,16 @@ internal class MajSetting
 //this setting is global
 public class EditorSetting
 {
+    // A value of the wrong type keeps its default and does not cost the others.
+    internal static EditorSetting Read(string json)
+    {
+        var setting = new EditorSetting();
+        foreach (var value in Newtonsoft.Json.Linq.JObject.Parse(json).Properties())
+            try { Newtonsoft.Json.JsonConvert.PopulateObject(new Newtonsoft.Json.Linq.JObject(value).ToString(), setting); }
+            catch (Newtonsoft.Json.JsonException) { }
+        return setting;
+    }
+
     public bool DragPreview = true;
     public float backgroundCover = 0.6f;
     public float InnerBackgroundCover = -1f;

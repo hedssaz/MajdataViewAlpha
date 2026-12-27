@@ -618,6 +618,8 @@
   <data name="RecordPreparingElapsed" xml:space="preserve"><value>{0}：正在准备（View 重载谱面/启动编码器）… {1:0}秒</value></data>
   <data name="RecordProgress" xml:space="preserve"><value>{0}：录制中… 已 {1:0}秒，输出 {2:0.0} MB</value></data>
   <data name="RecordCancelled" xml:space="preserve"><value>已取消，未完成的文件已删除。</value></data>
+  <data name="ViewNotResponding" xml:space="preserve"><value>预览没有反应，谱面不受影响。</value></data>
+  <data name="RecordViewQuit" xml:space="preserve"><value>预览意外退出，导出已停止。</value></data>
   <data name="RecordTimeout" xml:space="preserve"><value>等待 {0} 生成超时，已停止。请检查 View 侧报错信息。</value></data>
   <data name="RecordAllLayersDone" xml:space="preserve"><value>全部 {0} 层录制完成，视频在谱面文件夹中（out_图层.mp4）。</value></data>
   <data name="RecordDone" xml:space="preserve"><value>录制完成，文件为谱面文件夹中的 {0}。</value></data>

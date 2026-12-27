@@ -83,7 +83,10 @@ internal static class WebControl
     /// </summary>
     public static bool IsShuttingDown;
 
-    public static string RequestPOST(string url, string data = "")
+    // For requests that View answers at once unless it hangs. Loading a chart can come before them.
+    internal static readonly TimeSpan ControlTimeout = TimeSpan.FromSeconds(5);
+
+    public static string RequestPOST(string url, string data = "", TimeSpan? timeout = null)
     {
         LastError = null;
         ViewIsSilent = false;
@@ -101,12 +104,20 @@ internal static class WebControl
             };
             webRequest.Headers.Add("X-Majdata-Session", viewSession?.Id ?? "legacy");
 
-            using var response = SharedClient.Send(webRequest);
+            using var limit = new CancellationTokenSource(timeout ?? Timeout.InfiniteTimeSpan);
+            using var response = SharedClient.Send(webRequest, limit.Token);
             using var reader = new StreamReader(response.Content.ReadAsStream());
             var body = reader.ReadToEnd();
             var result = JsonConvert.DeserializeObject<ViewResponse>(body);
             if (viewSession is { } session && result?.sessionId != session.Id)
             {
+                // A View that quits answers a waiting request like this.
+                if (response.StatusCode == System.Net.HttpStatusCode.InternalServerError && result is { sessionId: null })
+                {
+                    LastError = result.error;
+                    ViewIsSilent = true;
+                    return "ERROR";
+                }
                 LastError = "View does not belong to this Edit group. Rebuild and use the matching Alpha View.";
                 return "ERROR";
             }
@@ -127,6 +138,11 @@ internal static class WebControl
             LastError = result?.protocolVersion != ProtocolVersion
                 ? $"View protocol {result?.protocolVersion ?? 0} does not match Edit protocol {ProtocolVersion}."
                 : result?.error ?? "View rejected the request.";
+            return "ERROR";
+        }
+        catch (OperationCanceledException)
+        {
+            LastError = MainWindow.GetLocalizedString("ViewNotResponding");
             return "ERROR";
         }
         catch (System.Exception exception)

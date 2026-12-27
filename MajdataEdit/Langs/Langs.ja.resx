@@ -656,6 +656,8 @@ Open Browser to download latest update of Majdata?</value>
   <data name="RecordPreparingElapsed" xml:space="preserve"><value>{0}：準備中（譜面の再読み込み / エンコーダーの起動）… {1:0}秒</value></data>
   <data name="RecordProgress" xml:space="preserve"><value>{0}：録画中… {1:0}秒経過、{2:0.0} MB 出力</value></data>
   <data name="RecordCancelled" xml:space="preserve"><value>キャンセルしました。未完成のファイルは削除しました。</value></data>
+  <data name="ViewNotResponding" xml:space="preserve"><value>プレビューが応答しません。譜面に影響はありません。</value></data>
+  <data name="RecordViewQuit" xml:space="preserve"><value>プレビューが終了したため、書き出しを中止しました。</value></data>
   <data name="RecordTimeout" xml:space="preserve"><value>{0} の生成待機がタイムアウトしました。View 側のエラーを確認してください。</value></data>
   <data name="RecordAllLayersDone" xml:space="preserve"><value>全 {0} レイヤーの録画が完了しました。動画は譜面フォルダー内にあります（out_layer.mp4）。</value></data>
   <data name="RecordDone" xml:space="preserve"><value>録画が完了しました。ファイルは譜面フォルダー内の {0} です。</value></data>

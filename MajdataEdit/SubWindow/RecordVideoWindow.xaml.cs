@@ -349,7 +349,8 @@ public partial class RecordVideoWindow : Window
                 main.StartRecordRun(run);
                 StatusText.Text = L("RecordPreparing", prefix);
                 var outputPath = Path.Combine(chartDirectory, "outputs", run.FileName);
-                var ok = await WaitForOutput(outputPath, timeout, cancelSource.Token, (elapsed, size) =>
+                using var view = WebControl.ViewSession?.GetProcess(true);
+                var ok = await WaitForOutput(outputPath, timeout, view, cancelSource.Token, (elapsed, size) =>
                     StatusText.Text = size < 0
                         ? L("RecordPreparingElapsed", prefix, elapsed.TotalSeconds)
                         : L("RecordProgress", prefix, elapsed.TotalSeconds, size / 1048576.0));
@@ -366,6 +367,7 @@ public partial class RecordVideoWindow : Window
                     }
                     StatusText.Text = cancelled
                         ? L("RecordCancelled")
+                        : view?.HasExited == true ? L("RecordViewQuit")
                         : L("RecordTimeout", run.FileName);
                     return;
                 }
@@ -420,7 +422,7 @@ public partial class RecordVideoWindow : Window
     }
 
     /// <summary>View writes the receipt only after ffmpeg closes the output successfully.</summary>
-    private static async Task<bool> WaitForOutput(string path, TimeSpan timeout, CancellationToken token,
+    private static async Task<bool> WaitForOutput(string path, TimeSpan timeout, System.Diagnostics.Process? view, CancellationToken token,
         Action<TimeSpan, long>? progress = null)
     {
         var startedAt = DateTime.Now;
@@ -433,14 +435,12 @@ public partial class RecordVideoWindow : Window
 
             var info = new FileInfo(path);
             progress?.Invoke(DateTime.Now - startedAt, info.Exists ? info.Length : -1);
-            if (!info.Exists || info.Length <= 0)
-                continue;
-
-            if (File.Exists(path + ".done"))
+            if (info.Exists && info.Length > 0 && File.Exists(path + ".done"))
             {
                 File.Delete(path + ".done");
                 return true;
             }
+            if (view?.HasExited == true) return false;
         }
 
         return false;

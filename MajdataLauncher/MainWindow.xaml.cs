@@ -410,6 +410,7 @@ public partial class MainWindow : Window
         "Charting..." or "正在写谱…" => L("ChartingMessage"),
         "Last action undone" or "已撤销上一步操作" => L("ActionUndone"),
         "Pause to write notes" => L("PauseToWrite"),
+        "Stop the chart list to write notes" => L("StopListToWrite"),
         _ => message ?? string.Empty
     };
 

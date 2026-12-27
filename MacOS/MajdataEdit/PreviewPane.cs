@@ -40,7 +40,7 @@ public partial class MainWindow
     {
         if (!HasPreviewPane) return;
         var session = AlphaSession.Current!;
-        previewInside = Program.StoredSettings()?[nameof(EditorSetting.PreviewInOwnWindow)]?.ToObject<bool>() != true;
+        previewInside = Program.StoredSettings()?[nameof(EditorSetting.PreviewInOwnWindow)] is not Newtonsoft.Json.Linq.JValue { Value: true };
         // The pet has already started View, and may have read other settings.
         using (var started = session.GetProcess(true))
             if (started != null) previewInside = PreviewLink.IsEmbedded(session);
@@ -108,7 +108,12 @@ public partial class MainWindow
             preview.LiveChanged += live => previewNotice!.IsVisible = !live;
             preview.IsLoading = () => !EffectPreviewActive && pendingNotePreviewSend is { IsCompleted: false };
             preview.FullScreenAsked += () => MovePreview(false, true);
-            preview.AddHandler(InputElement.PointerPressedEvent, (_, _) => SayPauseFirst(), handledEventsToo: true);
+            preview.AddHandler(InputElement.PointerPressedEvent, (_, _) =>
+            {
+                // The note is written into the text.
+                Editor.PreeditText.Commit(FumenContent.TextArea);
+                SayPauseFirst();
+            }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
             previewPane!.Children.Insert(0, preview);
         }
         var shown = previewInside || previewFullScreen;
@@ -217,7 +222,11 @@ public partial class MainWindow
             MovePreview(true);
         }
         else if (editorSetting.PreviewInOwnWindow == previewInside) MovePreview(!editorSetting.PreviewInOwnWindow);
-        else if (view != null) previewStopped = false;
+        else if (view != null)
+        {
+            if (previewStopped) ShowPreviewNotice("PreviewStarting");
+            previewStopped = false;
+        }
         // Its own window may be closed on purpose, but not while it is still opening.
         else if ((previewInside || !startupViewAligned) && !previewStopped) RestartPreview();
     }
@@ -307,6 +316,8 @@ public partial class MainWindow
         previewStopped = previewRestarts.Count >= RestartsAtOnce;
         if (previewStopped)
         {
+            // The pane says so already.
+            viewAlignmentTimer?.Stop();
             ShowPreviewNotice("PreviewStopped", "PreviewRestart");
             return;
         }
