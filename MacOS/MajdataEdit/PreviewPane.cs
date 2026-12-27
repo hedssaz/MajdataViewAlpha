@@ -82,7 +82,8 @@ public partial class MainWindow
         previewPane.Children.Add(previewNotice);
         var divider = new GridSplitter { ResizeDirection = GridResizeDirection.Columns, Background = Brushes.Transparent, Focusable = false };
         divider.SetResourceReference(Control.TemplateProperty, "TransparentGridSplitter");
-        divider.DragCompleted += (_, _) => RememberDivider();
+        // A plain click ends with this event, too.
+        divider.DragCompleted += (_, e) => { if (e.Vector.X != 0) RememberDivider(); };
         divider.DoubleTapped += (_, _) => { SetPreviewShare(0); SizePreview(); SaveEditorSetting(); };
         previewRow = new Grid { ColumnDefinitions = new("*,0,0") };
         Grid.SetColumn(divider, 1);
@@ -227,6 +228,7 @@ public partial class MainWindow
             ShowPreviewNotice(fullScreen ? "PreviewFullScreen" : "PreviewStarting", fullScreen ? "PopInPreview" : null);
             await CloseView(session);
             if (CloseAccepted || !IsLoaded) return;
+            lastEditorState = EditorControlMethod.Stop;
             var wasInWindow = previewInside || previewFullScreen;
             (previewInside, previewFullScreen, previewStopped) = (inside, fullScreen, false);
             PreviewLink.Prepare(session, inside, fullScreen);
@@ -286,6 +288,8 @@ public partial class MainWindow
     private void RestartPreview()
     {
         if (isPlaying) TogglePause();
+        // The new View has nothing to continue.
+        lastEditorState = EditorControlMethod.Stop;
         while (previewRestarts.TryPeek(out var first) && DateTime.UtcNow - first > RestartPeriod) previewRestarts.Dequeue();
         previewStopped = previewRestarts.Count >= RestartsAtOnce;
         if (previewStopped)

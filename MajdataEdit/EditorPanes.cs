@@ -191,7 +191,12 @@ public partial class MainWindow
         Grid.SetColumn(MediaTimelinePanel, 0); Grid.SetColumnSpan(MediaTimelinePanel, 1);
         MediaTimelinePanel.Margin = new Thickness(0, 60, 0, 0);
         MediaTimelinePanel.ClipToBounds = true;
+#if MACOS
+        // Beside the preview, which shows the pictures being cut.
+        (previewRow ?? host).Children.Add(MediaTimelinePanel);
+#else
         host.Children.Add(MediaTimelinePanel);
+#endif
         void UpdateWaveformLimit() => waveformRow.MaxHeight = Math.Max(64, host.ActualHeight - 240 - footer.ActualHeight);
         host.SizeChanged += (_, _) => UpdateWaveformLimit();
         footer.SizeChanged += (_, _) => UpdateWaveformLimit();
