@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../MajdataEdit/Effects/EffectCatalog.cs;../../MajdataEdit/Effects/EffectCommand.cs" LinkBase="Effects" />
+    <Compile Include="../../Assets/MajdataCore/AlphaCommandGrammar.cs;../../Assets/MajdataCore/AlphaCommandBoundary.cs" LinkBase="MajdataCore" />
+    <Compile Include="../../Assets/MajdataCore/AlphaExtraFilters.cs;../../Assets/MajdataCore/NoteValueTransition.cs" LinkBase="MajdataCore" />
+    <Compile Include="../../Assets/MajdataCore/FontFiles.cs;../../Assets/MajdataCore/AlphaSession.cs;../../Assets/MajdataCore/JudgeLineStyles.cs;../../Assets/MajdataCore/ParserMessageLocale.cs" LinkBase="MajdataCore" />
+  </ItemGroup>
+</Project>

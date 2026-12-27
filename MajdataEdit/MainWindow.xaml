@@ -144,6 +144,7 @@
                 <MenuItem Header="{lex:Loc BPMtap}" Click="BPMtap_MenuItem_Click" />
                 <MenuItem Header="语法帮助" Click="AlphaSyntaxHelp_MenuItem_Click" />
                 <MenuItem Header="调色盘" Click="ColorPalette_MenuItem_Click" />
+                <MenuItem Header="{lex:Loc EffectPanel}" Click="EffectPanel_MenuItem_Click" />
                 <MenuItem Header="音符监控" Click="NoteMonitor_MenuItem_Click" />
                 <MenuItem x:Name="MenuMuriCheck" Header="{lex:Loc MapMuriDetc}" Click="MuriCheck_Click_1"
                           IsEnabled="False" />

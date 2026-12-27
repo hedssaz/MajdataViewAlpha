@@ -1437,4 +1437,5 @@ E <Fade*(False,8:1)><PVOVERLAY*(False)><COLOR*star=NULL><SIZE*star=NULL>,E
   <data name="PreviewStopped" xml:space="preserve"><value>预览多次意外退出，谱面不受影响。</value></data>
   <data name="PreviewRestart" xml:space="preserve"><value>重新启动预览</value></data>
   <data name="PreviewFullScreen" xml:space="preserve"><value>预览正在全屏显示。</value></data>
+  <data name="EffectPanel" xml:space="preserve"><value>特效面板</value></data>
 </root>

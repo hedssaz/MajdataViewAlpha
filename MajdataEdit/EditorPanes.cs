@@ -525,7 +525,8 @@ public partial class MainWindow
             bottomPaneVisible = !bottomPaneVisible;
             UpdateWaveformPane();
         };
-        foreach (var button in new[] { chartFilesButton, bottomPaneButton, codeOverviewButton })
+        effectButton = CreateEffectButton();
+        foreach (var button in new[] { chartFilesButton, bottomPaneButton, codeOverviewButton, effectButton })
         {
             Grid.SetColumnSpan(button, 4); Panel.SetZIndex(button, 52); layout.Children.Add(button);
         }
@@ -612,6 +613,8 @@ public partial class MainWindow
         if (chartFilesButton != null) chartFilesButton.Margin = new Thickness(0, 0, offset, 0);
         offset += 30;
         if (codeOverviewButton != null) codeOverviewButton.Margin = new Thickness(0, 0, offset, 0);
+        offset += 30;
+        if (effectButton != null) effectButton.Margin = new Thickness(0, 0, offset, 0);
         offset += 30;
         if (dockedPetButton != null) dockedPetButton.Margin = new Thickness(0, 0, offset, 0);
         MainMenu.Padding = new Thickness(0, 0, offset + 30, 0);

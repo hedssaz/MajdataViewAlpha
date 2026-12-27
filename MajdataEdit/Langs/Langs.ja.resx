@@ -1415,4 +1415,5 @@ E <Fade*(False,8:1)><PVOVERLAY*(False)><COLOR*star=NULL><SIZE*star=NULL>,E
   <data name="PreviewStopped" xml:space="preserve"><value>プレビューが繰り返し終了しました。譜面に影響はありません。</value></data>
   <data name="PreviewRestart" xml:space="preserve"><value>プレビューを再起動</value></data>
   <data name="PreviewFullScreen" xml:space="preserve"><value>プレビューを全画面で表示しています。</value></data>
+  <data name="EffectPanel" xml:space="preserve"><value>エフェクトパネル</value></data>
 </root>

@@ -1348,7 +1348,7 @@ public partial class MainWindow : Window
             return;
         // Focusing the editor is part of Pause itself and raises SelectionChanged.
         // It is not a chart edit or a scrub, so it must not replace the live chart.
-        if (pausePending)
+        if (pausePending || KeepsEffectPreview())
             return;
         var paused = lastEditorState == EditorControlMethod.Pause || pausePending;
         if (!paused && lastEditorState != EditorControlMethod.Stop)

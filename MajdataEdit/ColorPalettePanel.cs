@@ -18,6 +18,7 @@ internal sealed class ColorPalettePanel : Window
     private readonly TextBlock[] values = new TextBlock[3];
     private bool updating;
     private Color selected;
+    internal event Action? Picked;
 #if !MACOS
     private Color beforePicking;
     private System.Drawing.Bitmap? screenPixel;
@@ -129,6 +130,22 @@ internal sealed class ColorPalettePanel : Window
         SetColor(Color.FromRgb(253, 121, 185));
     }
 
+    /// <summary>The controls without the page around them, for another tool.</summary>
+    internal FrameworkElement TakeControls()
+    {
+        var body = (StackPanel)((ScrollViewer)Content).Content;
+        ((ScrollViewer)Content).Content = null;
+        body.Margin = new Thickness(0);
+        preview.Height = 24;
+        return body;
+    }
+
+    internal string Text
+    {
+        get => Hex(selected);
+        set => SetColor((Color)ColorConverter.ConvertFromString("#" + value));
+    }
+
     private void SetColor(Color color, bool preserveInput = false)
     {
         updating = true;
@@ -140,6 +157,7 @@ internal sealed class ColorPalettePanel : Window
         { channels[index].Value = rgb[index]; values[index].Text = rgb[index].ToString(CultureInfo.InvariantCulture); }
         status.Text = "";
         updating = false;
+        Picked?.Invoke();
     }
 
 #if !MACOS
