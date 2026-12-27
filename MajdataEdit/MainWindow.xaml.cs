@@ -291,8 +291,9 @@ public partial class MainWindow : Window
     // window after its port opens, so retry until the paired HWND is available.
     private void ScheduleViewWindowAlignment(double delayMilliseconds)
     {
-        // The new View has not seen it.
+        // The new View has not seen them.
         effectPicture = null;
+        lastNotePreviewKey = null;
         // The View belongs to another window, and none will come.
         if (WebControl.BorrowsView) return;
         viewAlignmentTimer?.Stop();
