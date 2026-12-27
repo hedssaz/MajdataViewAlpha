@@ -115,7 +115,7 @@ public partial class MainWindow
         previewRow.ColumnDefinitions[1].Width = new GridLength(shown ? DividerWidth : 0);
         previewRow.ColumnDefinitions[2].MinWidth = shown ? PreviewMinWidth : 0;
         SizePreview();
-        Menu_PreviewPlace.Header = GetLocalizedString(previewInside ? "PopOutPreview" : "PopInPreview");
+        Localize(Menu_PreviewPlace, HeaderedSelectingItemsControl.HeaderProperty, previewInside ? "PopOutPreview" : "PopInPreview");
         Menu_RemapViewer.IsVisible = Menu_RemapViewerSeparator.IsVisible = !previewInside;
     }
 
@@ -321,10 +321,14 @@ public partial class MainWindow
     {
         if (previewNotice == null) return;
         previewNotice.IsVisible = preview?.IsLive != true || previewFullScreen;
-        previewNoticeText!.Text = GetLocalizedString(text);
+        Localize(previewNoticeText!, TextBlock.TextProperty, text);
         previewNoticeButton!.IsVisible = button != null;
-        if (button != null) previewNoticeButton.Content = GetLocalizedString(button);
+        if (button != null) Localize(previewNoticeButton, ContentControl.ContentProperty, button);
     }
+
+    // The language can change while the text is shown; at the start it always does.
+    private static void Localize(Avalonia.Controls.Control target, Avalonia.AvaloniaProperty property, string key) =>
+        target.Bind(property, new Avalonia.Data.Binding($"[{key}]") { Source = WPFLocalizeExtension.Engine.LocalizeDictionary.Instance });
 
     #endregion
 }

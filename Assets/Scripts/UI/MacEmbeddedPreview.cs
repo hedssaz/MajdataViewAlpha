@@ -55,6 +55,9 @@ public sealed partial class MacWindowBridge
         preview.AddComponent<EmbeddedPreview>();
     }
 
+    // Unity counts a click as new only until the end of the frame in which it arrives here, so everyone else, the
+    // buttons first of all, has to run later.
+    [DefaultExecutionOrder(-32000)]
     private sealed class EmbeddedPreview : MonoBehaviour
     {
         // Widths and heights of the surfaces are multiples of this, so that dragging a divider rarely needs new ones.

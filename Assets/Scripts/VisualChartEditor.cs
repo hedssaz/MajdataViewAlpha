@@ -81,6 +81,9 @@ public class VisualChartEditor : MonoBehaviour
             var pointer = Input.mousePosition;
             if (pointer.x < 0 || pointer.x >= Screen.width || pointer.y < 0 || pointer.y >= Screen.height)
                 return;
+            // The event system runs before this and has selected what was clicked: a button is not a place for a note.
+            if (UnityEngine.EventSystems.EventSystem.current is { } events && events.currentSelectedGameObject != null)
+                return;
             pointerGestureActive = true;
             FlushPendingTouches();
             dragStartsAsTap = IsOutsideTouchRing(Input.mousePosition);
