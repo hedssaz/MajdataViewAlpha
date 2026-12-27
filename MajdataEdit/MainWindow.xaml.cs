@@ -92,6 +92,7 @@ public partial class MainWindow : Window
         FumenContent.TextArea.TextView.MouseHover += FumenContentTextView_MouseHover;
         FumenContent.TextArea.TextView.MouseHoverStopped += FumenContentTextView_MouseHoverStopped;
         FumenContent.TextArea.Caret.PositionChanged += FumenContent_SelectionChanged;
+        WatchCaretMoves();
         FumenContent.LostKeyboardFocus += (_, _) => SyntaxCheck();
         FumenContent.Options.AllowToggleOverstrikeMode = false;
         AlphaCommandHints.Attach(FumenContent);
@@ -218,6 +219,7 @@ public partial class MainWindow : Window
         VisualChartEditorCheck.IsChecked = editorSetting?.EnableVisualChartEditor ?? true;
         FollowPlayCheck.IsChecked = editorSetting?.TextFollow ?? true;
         DragPreviewCheck.IsChecked = editorSetting?.DragPreview ?? true;
+        PlaybackFollowCheck.IsChecked = editorSetting?.PlaybackFollow ?? true;
         TraceStartup("ReadEditorSetting done");
 
         chartChangeTimer.Elapsed += ChartChangeTimer_Elapsed;
@@ -1551,6 +1553,8 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+
+        FollowCaretKey(e);
 
         // Toggle overwrite mode when Insert is pressed without modifiers.
         if (ShortcutMatches(e, editorSetting?.OverwriteKey))

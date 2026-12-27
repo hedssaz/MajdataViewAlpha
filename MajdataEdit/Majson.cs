@@ -396,6 +396,7 @@ public class EditorSetting
     public int FontPresetVersion = 1;
     public bool EnableVisualChartEditor = true;
     public bool TextFollow = true;
+    public bool PlaybackFollow = true;
     public int QuickControlDefaultsVersion = 1;
     public bool EditorLightTheme = false;
     public string EditorTheme = ThemeManager.DefaultTheme;

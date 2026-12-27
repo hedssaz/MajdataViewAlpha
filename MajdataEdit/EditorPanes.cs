@@ -389,7 +389,7 @@ public partial class MainWindow
         var footer = new StackPanel { Name = "EditorFooter", ClipToBounds = true };
         footer.SetResourceReference(BackgroundProperty, "WindowBackground");
         var options = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 2, 10, 0), RenderTransform = new TranslateTransform(0, 4) };
-        foreach (var box in new[] { VisualChartEditorCheck, DragPreviewCheck, FollowPlayCheck, WordWrapCheck, PausedJudgeAreasCheck })
+        foreach (var box in new[] { VisualChartEditorCheck, DragPreviewCheck, FollowPlayCheck, PlaybackFollowCheck, WordWrapCheck, PausedJudgeAreasCheck })
         {
             editor.Children.Remove(box); box.Width = double.NaN; box.Height = 20;
             box.FontSize = 12; box.VerticalContentAlignment = VerticalAlignment.Center;

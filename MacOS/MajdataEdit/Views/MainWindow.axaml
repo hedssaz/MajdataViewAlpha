@@ -223,6 +223,8 @@
                   HorizontalAlignment="Left" Height="21" Margin="6,0,0,151" VerticalAlignment="Bottom" Width="100"
                   Foreground="{DynamicResource ButtonForeground}" Background="{DynamicResource ButtonsBackground}"
                   Click="DragPreviewCheck_Click" Theme="{DynamicResource DarkCheck}" Grid.Row="1" Grid.Column="1" />
+        <CheckBox x:Name="PlaybackFollowCheck" Content="{lex:Loc PlaybackFollow}" IsChecked="True" Click="PlaybackFollowCheck_Click"
+                  Foreground="{DynamicResource ButtonForeground}" Theme="{DynamicResource DarkCheck}" />
         <CheckBox x:Name="WordWrapCheck" Content="自动换行" Click="WordWrapCheck_Click"
                   Foreground="{DynamicResource ButtonForeground}" Theme="{DynamicResource DarkCheck}" />
         <CheckBox x:Name="PausedJudgeAreasCheck" Content="暂停判定区" IsChecked="True" Click="PausedJudgeAreasCheck_Click"
