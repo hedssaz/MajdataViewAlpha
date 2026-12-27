@@ -29,6 +29,7 @@
         <Compile Include="$(RepoRoot)MajdataEdit/AutoSaveModule/*.cs" LinkBase="AutoSaveModule" Exclude="$(RepoRoot)MajdataEdit/AutoSaveModule/._*;$(RepoRoot)MajdataEdit/AutoSaveModule/SafeTerminationDetector.cs" />
         <Compile Include="$(RepoRoot)Collaboration/*.cs" LinkBase="Collaboration" Exclude="$(RepoRoot)Collaboration/._*" />
         <Compile Include="$(RepoRoot)Assets/MajdataCore/AlphaSession.cs" Link="Sessions/AlphaSession.cs" />
+        <Compile Include="$(RepoRoot)Assets/MajdataCore/PreviewLink.cs" Link="Sessions/PreviewLink.cs" />
         <AvaloniaXaml Include="../../MajdataEdit/Themes/SessionControls.axaml" Link="Themes/SessionControls.axaml" />
         <EmbeddedResource Include="$(RepoRoot)MajdataEdit/Langs/*.resx" Exclude="$(RepoRoot)MajdataEdit/Langs/._*" Link="Langs/%(Filename)%(Extension)" />
     </ItemGroup>
