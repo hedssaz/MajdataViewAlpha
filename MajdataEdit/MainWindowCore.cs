@@ -4604,8 +4604,7 @@ public partial class MainWindow : Window
         if (WebControl.IsShuttingDown || IsBatchWorker)
             return;
 #if MACOS
-        // The preview itself says so.
-        if (previewMoving || previewInside && AlphaSession.Current?.GetProcess(true) == null) return;
+        if (WebControl.ViewIsSilent && PreviewSaysSo) return;
 #endif
         MessageBox.Show(WebControl.LastError ?? GetLocalizedString("PortClear"));
     }

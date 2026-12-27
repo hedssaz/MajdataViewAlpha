@@ -17,6 +17,8 @@ internal static class WebControl
     internal static MajdataCore.AlphaSession? ViewSession => BorrowsView
         ? MajdataCore.AlphaSession.Read(borrowedViewId!) : MajdataCore.AlphaSession.Current;
     public static string? LastError { get; private set; }
+    // The last request got no answer, not even a refusal.
+    internal static bool ViewIsSilent { get; private set; }
 
     private sealed class ViewResponse
     {
@@ -84,6 +86,7 @@ internal static class WebControl
     public static string RequestPOST(string url, string data = "")
     {
         LastError = null;
+        ViewIsSilent = false;
         if (IsShuttingDown)
             return "ERROR";
         var generation = Volatile.Read(ref diagnosticsGeneration);
@@ -129,6 +132,7 @@ internal static class WebControl
         catch (System.Exception exception)
         {
             LastError = exception.Message;
+            ViewIsSilent = true;
             return "ERROR";
         }
     }

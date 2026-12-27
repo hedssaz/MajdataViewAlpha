@@ -228,6 +228,8 @@ public partial class MainWindow
             ShowPreviewNotice(fullScreen ? "PreviewFullScreen" : "PreviewStarting", fullScreen ? "PopInPreview" : null);
             await CloseView(session);
             if (CloseAccepted || !IsLoaded) return;
+            // Somebody may have pressed play meanwhile.
+            if (isPlaying) ToggleStop();
             lastEditorState = EditorControlMethod.Stop;
             var wasInWindow = previewInside || previewFullScreen;
             (previewInside, previewFullScreen, previewStopped) = (inside, fullScreen, false);
@@ -316,6 +318,9 @@ public partial class MainWindow
         ShowPreviewNotice("PreviewStarting");
         CheckAndStartView();
     }
+
+    // The pane shows that View is gone or on its way, and that needs no alert. Its own window needs one unless it is just opening.
+    private bool PreviewSaysSo => previewInside || previewFullScreen || previewMoving || AlphaSession.Current is { } session && !ViewApp.IsReady(session);
 
     private void ShowPreviewNotice(string text, string? button = null)
     {
