@@ -121,6 +121,15 @@ internal sealed class FumenEditorAdapter
         editor.Select(start, text?.Length ?? 0);
     }
 
+    // Undoing ReplaceSelection leaves the old text selected, and the next key would replace it. This leaves a caret.
+    public void Replace(int start, int length, string text)
+    {
+        Select(start + length, 0);
+        var rawStart = NormalizedToRawOffset(start);
+        editor.Document.Replace(rawStart, editor.CaretOffset - rawStart, text);
+        Select(start + text.Length, 0);
+    }
+
     public void ReplaceAll(string text)
     {
         editor.Document.Replace(0, editor.Document.TextLength, text ?? string.Empty);

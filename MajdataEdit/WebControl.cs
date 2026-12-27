@@ -89,7 +89,6 @@ internal static class WebControl
     public static string RequestPOST(string url, string data = "", TimeSpan? timeout = null)
     {
         LastError = null;
-        ViewIsSilent = false;
         if (IsShuttingDown)
             return "ERROR";
         var generation = Volatile.Read(ref diagnosticsGeneration);
@@ -106,6 +105,8 @@ internal static class WebControl
 
             using var limit = new CancellationTokenSource(timeout ?? Timeout.InfiniteTimeSpan);
             using var response = SharedClient.Send(webRequest, limit.Token);
+            // Not before: another request may just have failed and wants to know.
+            ViewIsSilent = false;
             using var reader = new StreamReader(response.Content.ReadAsStream());
             var body = reader.ReadToEnd();
             var result = JsonConvert.DeserializeObject<ViewResponse>(body);
@@ -143,6 +144,7 @@ internal static class WebControl
         catch (OperationCanceledException)
         {
             LastError = MainWindow.GetLocalizedString("ViewNotResponding");
+            ViewIsSilent = false;
             return "ERROR";
         }
         catch (System.Exception exception)

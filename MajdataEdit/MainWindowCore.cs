@@ -3047,8 +3047,7 @@ public partial class MainWindow : Window
             .Merge(current, note, message.action, message.slideStart)
             .Trim('/');
         var hasFollowingComma = slotEnd < source.Length && source[slotEnd] == ',';
-        fumenEditor.Select(noteStart, slotEnd - noteStart);
-        fumenEditor.ReplaceSelection(combined + (hasFollowingComma ? string.Empty : ","));
+        fumenEditor.Replace(noteStart, slotEnd - noteStart, combined + (hasFollowingComma ? string.Empty : ","));
         fumenEditor.Select(noteStart + combined.Length, 0);
         RestoreEditorFocusAfterVisualInsert();
         SetSavedState(false);
