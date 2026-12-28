@@ -2,7 +2,13 @@
 
 ## 这个 fork
 
-在 Jian04 的 [MajdataViewAlpha](https://github.com/Jian04/MajdataViewAlpha) 上加了 Mac（Apple Silicon）版。
+在 Jian04 的 [MajdataViewAlpha](https://github.com/Jian04/MajdataViewAlpha) 上接着改的。
+
+### Mac 版
+
+支持 Apple Silicon。需要 .NET 10 SDK、Xcode 命令行工具和 Unity 6，运行 `MacOS/build-app.sh`。
+
+### 新功能
 
 - 编辑器和预览在一个窗口里，预览也能弹出去
 - 播放时，正在响的音符在文本里会填上颜色，文本跟着走
@@ -10,9 +16,9 @@
 - 特效面板：选一个特效，看着预览调好，再写进当前这一拍
 - 谱面文件夹拖进窗口就能打开
 
-编译需要 .NET 10 SDK、Xcode 命令行工具和 Unity 6，运行 `MacOS/build-app.sh`。
+这些目前只在 Mac 上测过，Windows 先用原版。
 
-只在 Mac 上测过，Windows 请用原版。
+## 原版说明
 
 基于 [MajdataView / MajdataEdit 4.4.0](https://github.com/LingFeng-bbben/MajdataView) 扩展，感谢原作者 bbben（LingFeng-bbben）及原项目贡献者。Alpha 作者：[Jian04](https://github.com/Jian04)，本项目遵循 GPL-3.0。
 
